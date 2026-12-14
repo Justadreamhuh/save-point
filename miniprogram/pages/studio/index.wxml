@@ -1,0 +1,124 @@
+<view class="shell">
+  <view style="height:{{top}}px"></view>
+  <view class="mast" style="height:{{navHeight}}px">
+    <view class="logo"><view class="logo-cut"></view><view class="logo-dot"></view></view>
+    <text class="word">SAVE POINT</text>
+  </view>
+  <view wx:if="{{blocked}}" class="empty">
+    <text class="strong">这次没有读到完整存档。</text>
+    <text>为了保留原件，写入已暂停。请不要清理缓存。</text>
+    <button bindtap="init" class="small-cta">重新读取</button>
+  </view>
+  <block wx:else>
+    <block wx:if="{{mode === 'write'}}">
+      <view class="meta">
+        <text>{{date}}　星期{{weekday}}</text>
+        <text class="mono">{{key}}</text>
+      </view>
+      <view class="slot">
+        <view class="cover">
+          <view class="perfs"><view></view><view></view><view></view><view></view></view>
+          <view class="ascii">{{saved ? 'SAVED  /  ' + saved.time : 'QUICK SAVE'}}</view>
+          <text class="question">{{saved ? '这一刻，存好了。' : '今天，想留下什么？'}}</text>
+          <view class="orbit"></view><view class="orbit orbit2"></view>
+          <view class="pixel-star"></view>
+          <image class="rabbit" src="/assets/bunny.png" mode="aspectFit" aria-label="存档兔"></image>
+        </view>
+        <view class="sheet">
+          <block wx:if="{{!saved}}">
+            <textarea class="writer" value="{{text}}" placeholder="一句就够了，也可以用键盘听写。" placeholder-class="ghost" maxlength="600" cursor-spacing="104" show-confirm-bar="{{false}}" bindinput="input" data-field="text" bindfocus="focus" bindblur="blur"></textarea>
+            <view class="tools-line">
+              <button class="add" bindtap="toggleStep">{{stepOpen ? '−　收起下一步' : (step ? '＋　已留下一步' : '＋　给明天留一步')}}</button>
+              <text wx:if="{{text.length > 500}}" class="soft mono">{{text.length}} / 600</text>
+              <text wx:elif="{{draftWarning}}" class="warn">草稿未保存</text>
+            </view>
+            <input wx:if="{{stepOpen}}" class="step-input" maxlength="80" cursor-spacing="96" placeholder="例如，先写一个标题" placeholder-class="ghost" value="{{step}}" data-field="step" bindfocus="focus" bindblur="blur" bindinput="input" />
+            <button class="main {{canSave ? 'ready' : 'idle'}}" disabled="{{!canSave}}" bindtap="save">
+              <text>存下这一刻</text><view class="arrow"></view>
+            </button>
+          </block>
+          <block wx:else>
+            <text class="receipt" selectable="true">{{saved.text}}</text>
+            <view wx:if="{{saved.step}}" class="receipt-step"><text>明天的第一步</text><text class="step-text">{{saved.step}}</text></view>
+            <view class="receipt-actions">
+              <button class="add" data-id="{{saved.id}}" bindtap="star">{{saved.star ? '★  已收藏' : '☆  收藏'}}</button>
+              <button class="add" data-id="{{saved.id}}" bindtap="editStep">{{saved.step ? '修改下一步' : '＋ 留下一步'}}</button>
+              <button class="more" aria-label="更多操作" data-id="{{saved.id}}" bindtap="options">···</button>
+            </view>
+            <button class="main ready" bindtap="again"><text>再记一笔</text><view class="arrow"></view></button>
+          </block>
+        </view>
+      </view>
+      <view wx:if="{{!total}}" class="privacy"><view class="lock"></view><text>仅保存在这台设备</text></view>
+      <view class="carry" wx:if="{{activeStep}}">
+        <view class="space"><text class="kicker">上次留给你的</text><button class="link" bindtap="pending">待继续 {{remaining}}  ›</button></view>
+        <button class="check-line" data-id="{{activeStep.id}}" bindtap="done"><view class="check"></view><text>{{activeStep.step}}</text></button>
+      </view>
+    </block>
+    <block wx:elif="{{mode === 'week'}}">
+      <view class="heading"><text>七日回放</text><text class="mono">PAST 07 DAYS</text></view>
+      <view class="week-panel">
+        <view class="space"><text class="kicker">{{counts.notes ? '留下了 ' + counts.notes + ' 个瞬间' : '有记录的日子会亮起来'}}</text><text class="mono">{{days[0].date}} — {{days[6].day}}</text></view>
+        <view class="day-row">
+          <button wx:for="{{days}}" wx:key="date" data-id="{{item.date}}" bindtap="selectDay" class="day {{selected === item.date ? 'selected' : ''}} {{item.count ? 'lit' : ''}}">
+            <text>{{item.dayName}}</text><view class="day-box"><text>{{item.star ? '★' : item.day}}</text></view>
+          </button>
+        </view>
+        <view class="measure" wx:if="{{counts.steps}}"><text>这七天写下的 {{counts.steps}} 个下一步，已完成 {{counts.done}} 个。</text></view>
+      </view>
+      <view class="pick" wx:if="{{weeklyPick && !selected}}">
+        <view class="space"><text class="kicker">{{weeklyPick.star ? '最近收藏的一刻' : '七天里，最早的一笔'}}</text><text class="mono">{{weeklyPick.short}} / {{weeklyPick.time}}</text></view>
+        <text class="quote">{{weeklyPick.text}}</text>
+        <button class="pick-link" bindtap="editStep" data-id="{{weeklyPick.id}}">{{weeklyPick.step ? '查看或修改下一步　↗' : '从这里再走一步　↗'}}</button>
+      </view>
+      <button wx:if="{{selected}}" class="link restore" data-id="{{selected}}" bindtap="selectDay">‹　查看七天全部</button>
+    </block>
+    <block wx:else>
+      <view class="heading"><text>我的存档</text><button class="link" bindtap="tools">备份与隐私　↗</button></view>
+      <view class="search">
+        <view class="magnify"></view>
+        <input class="query" placeholder="搜记录、下一步或日期" placeholder-class="ghost" value="{{query}}" bindinput="search" confirm-type="search" />
+        <button wx:if="{{query}}" class="clear" bindtap="clear" aria-label="清除搜索">×</button>
+      </view>
+      <view class="filters">
+        <button wx:for="{{filters}}" wx:key="id" class="filter {{filter === item.id ? 'chosen' : ''}}" bindtap="filter" data-id="{{item.id}}">{{item.name}}</button>
+      </view>
+    </block>
+    <view wx:if="{{count && (mode !== 'write' || !saved || count > 1)}}" class="section">
+      <view class="space">
+        <text>{{mode === 'write' ? (saved ? '今天早些时候' : '今天的存档') : (mode === 'week' ? (selected ? '这一天' : '按时间回看') : '全部结果')}}</text>
+        <text class="mono">{{mode === 'write' && saved ? count-1 : count}} RECORDS</text>
+      </view>
+      <block wx:for="{{rows}}" wx:key="id">
+        <block wx:if="{{!saved || saved.id !== item.id}}">
+          <text class="date-label mono" wx:if="{{item.heading}}">{{item.heading}}</text>
+          <view class="entry">
+            <view class="space">
+              <text class="mono time">{{item.time}}</text>
+              <view class="actions">
+                <button class="fav {{item.star ? 'is-fav' : ''}}" aria-label="{{item.star ? '取消收藏' : '收藏'}}" data-id="{{item.id}}" bindtap="star">{{item.star ? '★' : '☆'}}</button>
+                <button class="more" aria-label="更多操作" data-id="{{item.id}}" bindtap="options">···</button>
+              </view>
+            </view>
+            <text class="body" selectable="true">{{item.text}}</text>
+            <button wx:if="{{item.step}}" data-id="{{item.id}}" class="check-line {{item.done ? 'done' : ''}}" bindtap="done">
+              <view class="check">{{item.done ? '✓' : ''}}</view><text>{{item.step}}</text>
+            </button>
+          </view>
+        </block>
+      </block>
+      <button wx:if="{{hasMore}}" class="load" bindtap="more">继续往前翻 ↓</button>
+    </view>
+    <view wx:elif="{{mode !== 'write'}}" class="empty">
+      <image class="tiny" src="/assets/bunny.png" mode="aspectFit"></image>
+      <text class="strong">{{mode === 'week' ? (selected ? '这天留白。' : '这七天还是一张白纸。') : (query ? '没搜到这一刻。' : (filter === 'star' ? '喜欢的，点星星就好。' : (filter === 'step' ? '没有待继续的事。' : '这里等着你的第一笔。')))}}</text>
+      <button wx:if="{{!query}}" class="small-cta" bindtap="again">记一笔　↗</button>
+      <button wx:else class="small-cta" bindtap="clear">清空搜索</button>
+    </view>
+    <view class="dock" wx:if="{{!editing}}">
+      <button wx:for="{{tabs}}" wx:key="id" data-id="{{item.id}}" bindtap="go" class="dock-item {{mode === item.id ? 'active' : ''}}">
+        <view class="symbol {{item.id}}"><view></view></view><text>{{item.name}}</text>
+      </button>
+    </view>
+  </block>
+</view>

@@ -1,0 +1,12 @@
+{
+  "pages": ["pages/studio/index"],
+  "window": {
+    "navigationStyle": "custom",
+    "navigationBarTitleText": "SAVE POINT",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#F7F6F0",
+    "backgroundTextStyle": "dark"
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

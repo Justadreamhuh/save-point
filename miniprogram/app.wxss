@@ -1,0 +1,5 @@
+page { background:#F7F6F0; color:#171A22; font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif; }
+view, text, button, input, textarea, image { box-sizing:border-box; }
+button { margin:0; padding:0; background:transparent; border:0; color:inherit; font:inherit; border-radius:0; line-height:1.25; }
+button::after { border:none; }
+.button-hover { opacity:.66; }

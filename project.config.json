@@ -1,0 +1,9 @@
+{
+  "description":"SAVE POINT · 本地日记",
+  "projectname":"save-point",
+  "appid":"touristappid",
+  "miniprogramRoot":"miniprogram/",
+  "compileType":"miniprogram",
+  "setting":{"es6":true,"minified":true,"postcss":true,"urlCheck":true},
+  "packOptions":{"ignore":[]}
+}
