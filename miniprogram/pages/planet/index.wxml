@@ -1,0 +1,131 @@
+<view class="planet-app" style="padding-top: {{top}}px">
+  <view class="masthead">
+    <view class="wordmark"><image src="/assets/bunny.png" class="mark" mode="aspectFit" /><text>SAVE POINT</text></view>
+    <button class="quiet small gear" bindtap="menu" aria-label="设置">设置</button>
+  </view>
+  <view class="intro">
+    <view class="date">{{stamp}} <text class="date-dot">●</text> {{isDemo ? '示例' : '本机存档'}}</view>
+    <view class="hero-title">我的星球</view>
+    <view class="sub">记下今天，养大你的星球。</view>
+  </view>
+  <view class="frame">
+    <view class="bar"><text class="bar-dots">● ● ●</text><text>窗边工作室</text><text class="bar-code">01</text></view>
+    <view class="viewport">
+      <view class="fallback {{cameraReady ? 'fallback-hidden' : ''}}">星球暂时打不开，你仍然可以记录和回看。</view>
+      <canvas id="world" type="2d" class="world" disable-scroll="{{true}}" bindtouchstart="touchStart" catchtouchmove="touchMove" bindtouchend="touchEnd" bindtouchcancel="cancelTouch"></canvas>
+      <view wx:if="{{cameraReady}}" class="scene-caption">拖动星球 · 点物件读原话</view>
+    </view>
+    <view class="frame-foot"><text>{{feedback || (objects.length ? '东西都留在你放下它们的地方。' : '这里空着，等你记下第一件事。')}}</text><button class="quiet small" bindtap="arrange">布置窗边</button></view>
+  </view>
+  <view class="actions">
+    <button wx:if="{{!isDemo}}" class="primary" bindtap="openWrite" disabled="{{readError}}">＋ 记一笔</button>
+    <button wx:else class="primary" bindtap="endDemo">回到我的星球</button>
+    <button class="secondary" bindtap="review">看今天</button>
+  </view>
+  <view wx:if="{{carry}}" class="carry">
+    <view class="eyebrow">上次留下的纸条</view><view class="carry-text">{{carry.text}}</view>
+    <view class="split"><button class="quiet" bindtap="continue">接着记</button><button class="quiet muted" bindtap="finishCarry">收好纸条</button></view>
+  </view>
+  <view class="below">
+    <view class="split"><text class="section-title">星球上的物件</text><button class="quiet small" bindtap="history">查看全部记录</button></view>
+    <view wx:if="{{!objects.length}}" class="sub empty-list">存下第一句，这里就会多一样东西。</view>
+    <button wx:for="{{objects}}" wx:key="id" data-id="{{item.id}}" class="object-row" bindtap="oClick"><text>{{item.name}}</text><text class="row-meta">{{item.logs.length}} 条原话 ›</text></button>
+  </view>
+</view>
+
+<view wx:if="{{panel}}" class="overlay">
+  <view class="shade" bindtap="close"></view>
+  <view class="sheet" role="dialog">
+    <view class="handle"></view>
+    <view class="sheet-head">
+      <view wx:if="{{panel === 'write'}}">{{editing ? '编辑记录' : '记一笔'}}</view>
+      <view wx:elif="{{panel === 'today'}}">看今天</view>
+      <view wx:elif="{{panel === 'object'}}">{{active.name}}</view>
+      <view wx:elif="{{panel === 'arrange'}}">布置窗边</view>
+      <view wx:elif="{{panel === 'all'}}">全部记录</view>
+      <view wx:elif="{{panel === 'record'}}">原话</view>
+      <view wx:elif="{{panel === 'move'}}">换个物件</view>
+      <view wx:elif="{{panel === 'choiceObject'}}">{{headline}}</view>
+      <view wx:else>设置</view>
+      <button class="quiet small" bindtap="close">关闭</button>
+    </view>
+    <view wx:if="{{panel === 'write'}}">
+      <view wx:if="{{targetName && !editing}}" class="sub">放进「{{targetName}}」</view>
+      <textarea class="editor" data-field="entry" value="{{text}}" maxlength="1200" placeholder="今天想留下什么？一句就够。" bindinput="type" confirm-type="done" cursor-spacing="20"></textarea>
+      <view wx:if="{{!editing}}">
+        <view class="split soft-line"><button class="quiet" bindtap="togglePick">{{targetName ? '换个物件' : '放到物件里（可选）'}}</button><button class="quiet" bindtap="done">{{did ? '✓ 我做到了' : '我做到了'}}</button></view>
+        <view wx:if="{{picking}}" class="tray">
+          <button wx:for="{{objects}}" wx:key="id" class="chip" bindtap="selectTarget" data-id="{{item.id}}">{{item.name}}</button>
+          <button wx:if="{{target}}" class="chip" bindtap="selectTarget" data-id="">新建物件</button>
+          <view wx:if="{{!target}}" class="kinds">
+            <button wx:for="{{kinds}}" wx:key="id" class="chip {{kind === item.id ? 'selected' : ''}}" bindtap="renameKind" data-id="{{item.id}}">{{item.title}}</button>
+            <input class="field" data-field="name" placeholder="给新物件起个名字（可选）" value="{{nameDraft}}" maxlength="36" bindinput="name" />
+          </view>
+        </view>
+        <view wx:if="{{did}}" class="soft-line"><button class="chip {{milestone ? 'selected' : ''}}" bindtap="milestone">{{milestone ? '✓ 完成了一个阶段' : '这一步完成了一个阶段'}}</button></view>
+      </view>
+      <view class="status" aria-live="polite">{{status || draftStatus}}</view>
+      <button class="primary" bindtap="save" disabled="{{!text || readError}}">保存</button>
+    </view>
+
+    <view wx:elif="{{panel === 'today'}}">
+      <view class="review-card"><view class="eyebrow">今天的变化</view><view class="focus-title">{{headline}}</view></view>
+      <button wx:if="{{!today.length && !isDemo}}" class="primary" bindtap="openWrite">记一笔</button>
+      <button wx:if="{{today.length}}" class="quiet soft-line" bindtap="expand">{{reviewAll ? '收起今天的记录' : '查看今天的记录'}}</button>
+      <view wx:if="{{reviewAll}}">
+        <button wx:for="{{today}}" wx:key="id" class="log" data-id="{{item.id}}" bindtap="record"><text class="date">{{item.time}}</text><text class="log-text">{{item.text}}</text></button>
+      </view>
+      <view wx:if="{{routes.length && !isDemo}}" class="route-group">
+        <view class="section-title">你想让哪里先变？</view>
+        <button wx:for="{{routes}}" wx:key="id" class="route {{choice && choice.id === item.id ? 'selected' : ''}}" data-id="{{item.id}}" bindtap="offer"><text>{{item.title}}</text><text>›</text></button>
+        <view wx:if="{{choice}}" class="tray">
+          <view class="sub">{{choice.detail}}</view>
+          <input wx:if="{{choice.id === 'carry'}}" class="field" data-field="carry" value="{{choiceText}}" maxlength="160" bindinput="chooseText" placeholder="比如：从第九小节开始" />
+          <button class="primary soft-line" bindtap="applyChoice">就这样</button>
+        </view>
+        <button class="quiet soft-line" bindtap="skip">不选，完成</button>
+      </view>
+      <button wx:elif="{{today.length}}" class="secondary soft-line" bindtap="close">完成</button>
+    </view>
+
+    <view wx:elif="{{panel === 'object'}}">
+      <view class="eyebrow">{{active.sub}} · {{active.logs.length}} 条原话</view>
+      <button wx:for="{{active.logs}}" wx:key="id" class="log" data-id="{{item.id}}" bindtap="record"><text class="date">{{isDemo ? '示例' : item.date}} {{item.time}}</text><text class="log-text">{{item.text}}</text></button>
+      <button wx:if="{{!isDemo}}" class="primary soft-line" bindtap="attachWrite">再记一笔</button>
+    </view>
+    <view wx:elif="{{panel === 'all'}}">
+      <view wx:if="{{!all.length}}" class="sub">还没有记录。等你留下一句。</view>
+      <button wx:for="{{all}}" wx:key="id" class="log" data-id="{{item.id}}" bindtap="record"><text class="date">{{item.date}} · {{item.objectName}}</text><text class="log-text">{{item.text}}</text></button>
+    </view>
+    <view wx:elif="{{panel === 'record'}}">
+      <view class="eyebrow">{{isDemo ? '示例' : row.date}} {{row.time}}</view>
+      <view class="quotation">{{row.text}}</view>
+      <view wx:if="{{row.step}}" class="sub">之前留下的下一步：{{row.step}}</view>
+      <view wx:if="{{!isDemo}}" class="split soft-line"><button class="quiet" bindtap="edit">编辑</button><button class="quiet" bindtap="move">换个物件</button><button class="quiet danger" bindtap="delete">删除</button></view>
+    </view>
+    <view wx:elif="{{panel === 'move'}}">
+      <view class="sub">选一个物件，原话会移过去。</view>
+      <button wx:for="{{objects}}" wx:key="id" wx:if="{{item.id !== row.object}}" class="object-row" data-id="{{item.id}}" bindtap="moveTo">{{item.name}}</button>
+      <view wx:if="{{objects.length === 1}}" class="sub soft-line">暂时还没有别的物件。</view>
+    </view>
+    <view wx:elif="{{panel === 'arrange'}}">
+      <view class="sub">想把什么摆在窗边？</view>
+      <view class="split-left"><button wx:for="{{props}}" wx:key="id" class="chip {{item.id === prop ? 'selected' : ''}}" data-id="{{item.id}}" bindtap="place" disabled="{{isDemo}}">{{item.title}}</button></view>
+      <view class="sub soft-line">天气只改变星球的样子。</view>
+      <view class="split-left"><button wx:for="{{weather}}" wx:key="id" class="chip {{item.id === weatherNow ? 'selected' : ''}}" data-id="{{item.id}}" bindtap="setWeather" disabled="{{isDemo}}">{{item.title}}</button></view>
+    </view>
+    <view wx:elif="{{panel === 'choiceObject'}}">
+      <view wx:if="{{choiceText}}" class="quotation">{{choiceText}}</view>
+      <button wx:for="{{choiceLogs}}" wx:key="id" class="log" data-id="{{item.id}}" bindtap="record"><text class="date">{{item.date}}</text><text class="log-text">{{item.text}}</text></button>
+    </view>
+    <view wx:else>
+      <view class="sub">记录默认只留在本机，不会上传。</view>
+      <button wx:if="{{!isDemo}}" class="object-row" bindtap="demo">看看示例</button>
+      <button wx:if="{{isDemo}}" class="object-row" bindtap="endDemo">退出示例</button>
+      <button class="object-row" bindtap="reducing">{{reducing ? '减弱动画：开' : '减弱动画：关'}}</button>
+      <button wx:if="{{!readError && !isDemo}}" class="object-row" bindtap="export">导出备份</button>
+      <button wx:if="{{!readError && !isDemo}}" class="object-row" bindtap="import">从文件导入</button>
+    </view>
+    <view wx:if="{{panel !== 'write' && status}}" class="status">{{status}}</view>
+  </view>
+</view>

@@ -1,0 +1,116 @@
+// Preview adapter, not a WeChat emulator. Dynamic text never reaches innerHTML.
+const root=document.querySelector('main')
+const dialog=document.querySelector('dialog')
+const toast=document.querySelector('#toast')
+let timer,app,queued=false,refreshing=false
+function el(tag,text){
+  const node=document.createElement(tag)
+  if(text!==undefined) node.textContent=text
+  return node
+}
+function popup({title,content,editable,placeholderText,confirmText,confirmColor,showCancel,success,itemList}){
+  dialog.replaceChildren()
+  if(title) dialog.append(el('h3',title))
+  let input
+  if(editable){
+    input=el('textarea')
+    input.value=content||''
+    input.placeholder=placeholderText||''
+    dialog.append(input)
+  } else if(content) dialog.append(el('p',content))
+  function action(label,handler,color){
+    const button=el('button',label)
+    if(color) button.style.color=color
+    button.onclick=()=>{dialog.close();handler()}
+    dialog.append(button)
+  }
+  if(itemList) itemList.forEach((x,i)=>action(x,()=>success({tapIndex:i})))
+  else action(confirmText||'知道了',()=>success&&success({confirm:true,content:input?.value}),confirmColor)
+  if(showCancel!==false) action('取消',()=>{if(success&&!itemList)success({confirm:false})},'#666')
+  dialog.showModal()
+}
+function loadKey(k){const v=localStorage.getItem(k);return v===null?'':JSON.parse(v)}
+const wx={
+  getMenuButtonBoundingClientRect:()=>({top:0,height:0}),
+  getWindowInfo:()=>({pixelRatio:devicePixelRatio}),
+  getAppBaseInfo:()=>({reduceMotionEnabled:matchMedia('(prefers-reduced-motion: reduce)').matches}),
+  createSelectorQuery:()=>({select(selector){return {fields(){return {exec(fn){const node=root.querySelector(selector);if(!node){fn([null]);return}const r=node.getBoundingClientRect();fn([{node,width:r.width,height:r.height,top:r.top,left:r.left}])}}}}}}),
+  getStorageSync:loadKey,setStorageSync:(k,v)=>localStorage.setItem(k,JSON.stringify(v)),
+  removeStorageSync:k=>localStorage.removeItem(k),
+  pageScrollTo:({scrollTop})=>window.scrollTo(0,scrollTop),
+  showToast:({title})=>{toast.textContent=title; clearTimeout(timer);timer=setTimeout(()=>toast.textContent='',2100)},
+  showModal:cfg=>popup({...cfg,content:cfg.content?.replace('将打开微信分享面板。建议只发给自己的文件传输助手。','预览版将下载到当前设备。').replace('微信小程序缓存','浏览器本地存储')}),
+  showActionSheet:cfg=>popup({...cfg,itemList:cfg.itemList.map(x=>x.replace('从聊天文件导入','从本机文件导入'))}),
+  setClipboardData:({data})=>{if(navigator.clipboard) navigator.clipboard.writeText(data).then(()=>wx.showToast({title:'已复制'})).catch(()=>popup({content:data,showCancel:false}));else popup({content:data,showCancel:false})},
+  env:{USER_DATA_PATH:'preview'},files:new Map(),
+  getFileSystemManager:()=>({
+    writeFile:({filePath,data,success})=>{wx.files.set(filePath,data);success()},
+    readFile:({filePath,success,fail})=>filePath.text().then(data=>success({data})).catch(fail),
+    unlink:({filePath})=>wx.files.delete(filePath)
+  }),
+  shareFileMessage:({fileName,filePath,complete})=>{
+    const a=el('a')
+    a.href=URL.createObjectURL(new Blob([wx.files.get(filePath)],{type:'application/json'}))
+    a.download=fileName;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);complete()
+  },
+  chooseMessageFile:({success})=>{
+    const file=el('input');file.type='file';file.accept='.json'
+    file.onchange=()=>{const f=file.files[0];if(f)success({tempFiles:[{path:f,size:f.size}]})}
+    file.click()
+  }
+}
+const events=new Map([['bindinput','input'],['bindtap','click'],['bindtouchstart','pointerdown'],['catchtouchmove','pointermove'],['bindtouchend','pointerup'],['bindtouchcancel','pointercancel']])
+function invoke(node,e,key){
+  const point={clientX:e.clientX,clientY:e.clientY}
+  if(key==='pointerdown'){app.rect={...app.rect,top:node.getBoundingClientRect().top,left:node.getBoundingClientRect().left};node.setPointerCapture(e.pointerId)}
+  if(key==='pointermove'&&!node.hasPointerCapture(e.pointerId))return
+  app[node._actions[key]]({detail:{value:e.target.value},currentTarget:node,touches:key==='pointerup'?[]:[point],changedTouches:[point]})
+}
+function repaint(){
+  queued=false
+  const out=document.createDocumentFragment()
+  let parent=out
+  function append(value){parent.append(document.createTextNode(String(value)))}
+  function element(tag,attrs,children){
+    const node=el(({image:'img',view:'div',text:'span'})[tag]||tag);node._actions={}
+    for(const [name,value] of Object.entries(attrs)){
+      if(events.has(name)){
+        const evt=events.get(name)
+        node._actions[evt]=value
+        node.addEventListener(evt,e=>invoke(node,e,evt))
+      }else if(name==='disabled')node.disabled=!!value
+      else if(name==='value')node.value=value
+      else if(name==='src')node.src=rabbit
+      else if(/^data-|^aria-/.test(name)||['id','style','class','maxlength','placeholder','role'].includes(name))node.setAttribute(name,value)
+    }
+    parent.append(node);const old=parent;parent=node;children();parent=old
+  }
+  template(app.data,element,append)
+  function sync(a,b){
+    const aa=Array.from(a.childNodes),bb=Array.from(b.childNodes)
+    for(let i=0;i<Math.max(aa.length,bb.length);i++){
+      const x=aa[i],y=bb[i]
+      if(!y){x.remove();continue}
+      if(!x){a.append(y);continue}
+      if(x.nodeName!==y.nodeName||x.nodeType===1&&(x.id!==y.id||x.dataset.field!==y.dataset.field||Object.keys(x._actions).join()!==Object.keys(y._actions).join())){x.replaceWith(y);continue}
+      if(x.nodeType===3){if(x.nodeValue!==y.nodeValue)x.nodeValue=y.nodeValue;continue}
+      if(x.tagName==='CANVAS')continue
+      x._actions=y._actions
+      for(const attr of Array.from(x.attributes))if(!y.hasAttribute(attr.name))x.removeAttribute(attr.name)
+      for(const attr of y.attributes)if(x.getAttribute(attr.name)!==attr.value)x.setAttribute(attr.name,attr.value)
+      if(x.dataset.field&&x.value!==y.value)x.value=y.value
+      sync(x,y)
+    }
+  }
+  sync(root,out)
+}
+function Page(page){
+  app=page
+  app.setData=patch=>{Object.assign(app.data,patch);if(!queued){queued=true;queueMicrotask(repaint)}}
+  app.onLoad()
+  repaint()
+  app.onReady()
+  window.addEventListener('resize',()=>app.onReady())
+  document.addEventListener('visibilitychange',()=>document.hidden?app.onHide():app.onShow())
+  window.addEventListener('pagehide',()=>app.onHide())
+}

@@ -1,8 +1,14 @@
 {
-  "name":"save-point",
-  "private":true,
-  "version":"1.0.0",
-  "description":"SAVE POINT · 一句话本地存档",
-  "scripts":{"test":"node --test tests/*.test.js","preview":"node tools/preview.js"},
-  "engines":{"node":">=18"}
+  "name": "save-point",
+  "private": true,
+  "version": "2.0.0",
+  "description": "SAVE POINT · 记下今天，养大你的星球",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "preview": "node tools/preview.js --planet",
+    "preview:classic": "node tools/preview.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
 }

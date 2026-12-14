@@ -1,5 +1,8 @@
 {
-  "pages": ["pages/studio/index"],
+  "pages": [
+    "pages/planet/index",
+    "pages/studio/index"
+  ],
   "window": {
     "navigationStyle": "custom",
     "navigationBarTitleText": "SAVE POINT",

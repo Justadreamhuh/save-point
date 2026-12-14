@@ -4,7 +4,8 @@ const fs=require('node:fs')
 const path=require('node:path')
 const root=path.join(__dirname,'..','miniprogram')
 const read=name=>fs.readFileSync(path.join(root,name),'utf8')
-const page='pages/studio/index'
+const planet=process.argv.includes('--planet')
+const page=planet?'pages/planet/index':'pages/studio/index'
 const src=read(page+'.wxml')
 const css=(read('app.wxss')+read(page+'.wxss')).replace(/(-?\d*\.?\d+)rpx/g,(_,x)=>'calc('+x+' * var(--u))')
   .replace(/\bpage\s*\{/g,'body {').replace(/\.main\[disabled\]/g,'.main[disabled]')
@@ -45,7 +46,7 @@ function compile(nodes){
   }).join('\n')
 }
 const compiled=compile(parse(src))
-const boot=read(page+'.js').replace("require('../../lib/journal')","Journal").replace("require('../../lib/storage')","Store")
+const boot=read(page+'.js').replace("require('../../lib/journal')","Journal").replace("require('../../lib/storage')","Store").replace("require('../../lib/world')","World").replace("require('../../lib/planet')","Planet")
 const journal=read('lib/journal.js')
 const storage=read('lib/storage.js').replace("require('./journal')","Journal")
 const rabbit=fs.readFileSync(path.join(root,'assets/bunny.png')).toString('base64')
@@ -53,11 +54,15 @@ const source=[
   'const rabbit="data:image/png;base64,'+rabbit+'";',
   'const Journal=(()=>{const module={};'+journal+'\nreturn module.exports})();',
   'const Store=(()=>{const module={};'+storage+'\nreturn module.exports})();',
+  ...(planet?[
+    'const World=(()=>{const module={};'+read('lib/world.js').replace("require('./journal')","Journal")+'\nreturn module.exports})();',
+    'const Planet=(()=>{const module={};'+read('lib/planet.js')+'\nreturn module.exports})();'
+  ]:[]),
   'function template(data,element,append){with(data){'+compiled+'}}',
-  fs.readFileSync(path.join(__dirname,'web.js'),'utf8'),boot
+  fs.readFileSync(path.join(__dirname,planet?'web-planet.js':'web.js'),'utf8'),boot
 ].join('\n')
-const style=fs.readFileSync(path.join(__dirname,'web.css'),'utf8')
+const style=fs.readFileSync(path.join(__dirname,planet?'web-planet.css':'web.css'),'utf8')
 const html='<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>SAVE POINT · 交互预览</title><style>'+css+style+'</style><body><main></main><div id="toast" role="status"></div><dialog></dialog><script>'+source.replace(/<\/script/gi,'<\\/script')+'</script></body></html>'
-const out=path.resolve(process.argv[2]||'SAVE-POINT.html')
+const out=path.resolve(process.argv.slice(2).find(x=>!x.startsWith('--'))||'SAVE-POINT.html')
 fs.writeFileSync(out,html)
 console.log('Browser demo:',out)

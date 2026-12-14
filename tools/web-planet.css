@@ -1,0 +1,12 @@
+:root{--u:min(.133333vw,.82px)}
+body{margin:0;background:#f6f4ec}
+*,*::before,*::after{box-sizing:border-box}
+.planet-app,.sheet{width:100%}
+button{cursor:pointer}
+dialog{border:1px solid #d7dcce;border-radius:18px;padding:22px;max-width:min(85vw,460px);color:#273632;background:#fffdf6}
+dialog::backdrop{background:#151f1880}
+dialog button{display:inline-flex;margin-right:8px;padding:8px 14px}
+#toast{position:fixed;z-index:20;left:50%;bottom:18px;transform:translateX(-50%);background:#233e32;color:white;border-radius:9px;padding:9px}
+#toast:empty{display:none}
+@media (min-width:690px){.planet-app,.sheet{max-width:660px}.viewport{height:auto;aspect-ratio:8/7;max-height:540px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
