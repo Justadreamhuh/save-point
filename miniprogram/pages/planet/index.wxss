@@ -16,10 +16,10 @@ button[disabled]{opacity:.44;color:inherit}
 .frame{overflow:hidden;border:1px solid #a9b4ae;border-radius:17rpx;background:#fafbf3;box-shadow:0 10rpx 26rpx rgba(39,59,51,.09)}
 .bar{background:#e0e8df;padding:0 19rpx;height:58rpx;border-bottom:1px solid #b2bdb4;color:#233e3e;font-weight:600}
 .bar-tag,.bar-code{font-family:monospace;letter-spacing:2rpx;font-size:17rpx}.bar-code{color:#4e625a}.bar-tag{color:#244d83}
-.viewport{position:relative;background:#dfe8cc;overflow:hidden;height:583rpx}
+.viewport{position:relative;background:#dfe6ec;overflow:hidden;height:583rpx}
 .world{position:absolute;left:0;top:0;width:100%;height:100%;touch-action:none}
 .fallback{position:absolute;left:12%;right:12%;top:43%;text-align:center;color:#344945;font-size:28rpx;line-height:1.6}
-.scene-caption{position:absolute;pointer-events:none;left:0;right:0;bottom:14rpx;text-align:center;color:#374c43;font-size:22rpx}
+.scene-caption{position:absolute;pointer-events:none;left:0;right:0;bottom:14rpx;text-align:center;color:#385260;font-size:22rpx}
 .frame-foot{padding:6rpx 14rpx 6rpx 22rpx;min-height:70rpx;gap:8rpx;font-size:24rpx;color:#354936}
 .frame-foot text{flex:1}
 .actions{margin:24rpx 0 24rpx;display:flex;gap:15rpx}.sheet .primary,.sheet .secondary{width:100%}.actions .primary{flex:2}.actions .secondary{flex:1}
@@ -60,3 +60,16 @@ button[disabled]{opacity:.44;color:inherit}
 .fallback-hidden{display:none}
 
 button:active{opacity:.78} .gear{min-width:94rpx} .planet-app{max-width:1000rpx}
+
+/* Live controls sit below the canvas, never in front of it. */
+.decorating .intro{margin:12rpx 0 17rpx}
+.decorating .masthead{margin-bottom:12rpx}
+.decorating .intro .date{display:none}
+.decorating .hero-title{font-size:53rpx}
+.decorating .viewport{height:540rpx}
+.decor-shelf{border:1px solid #a9b4ae;border-radius:17rpx;background:#fafbf3;margin-top:14rpx;padding:8rpx 18rpx 16rpx}
+.decor-row{display:flex;align-items:center;gap:12rpx;padding:6rpx 0}
+.decor-label{flex:0 0 65rpx;color:#4e625a;font-size:25rpx;font-weight:600}
+.decor-choices{display:flex;flex:1;gap:9rpx}
+.decor-choices .chip{min-height:88rpx;flex:1;margin:0;padding:0 11rpx}
+.decor-save{width:100%;min-height:86rpx;margin-top:7rpx}

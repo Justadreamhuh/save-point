@@ -8,7 +8,7 @@ const titles={light:'窗台亮了',record:'多了一张唱片',carry:'已经夹�
 function id(e){return e.currentTarget.dataset.id}
 function summary(e,o){return e.flag==='milestone'?'「'+o.name+'」到了一个新阶段':e.flag==='done'&&o.kind==='score'?'琴谱翻开了':e.flag==='done'?'「'+o.name+'」变了一个样子':o.logs.length===1?'多了'+(o.kind==='score'?'一本':'一件')+'「'+o.name+'」':'「'+o.name+'」多了一条记录'}
 Page({
-  data:{top:32,panel:'',text:'',status:'',feedback:'',active:null,draftStatus:'',target:'',targetName:'',kind:'stone',picking:false,did:false,milestone:false,
+  data:{top:32,panel:'',decorating:false,text:'',status:'',feedback:'',active:null,draftStatus:'',target:'',targetName:'',kind:'stone',picking:false,did:false,milestone:false,
     objects:[],all:[],today:[],carry:null,routes:[],choice:null,choiceText:'',reviewAll:false,proof:'',headline:'',weather,weatherNow:'sun',kinds,props:[{id:'lamp',title:'台灯'},{id:'radio',title:'收音机'}],prop:'lamp',
     cameraReady:false,editing:'',isDemo:false,readError:false,stamp:'',nameDraft:'',moveId:'',reducing:false,choiceLogs:[]},
   onLoad(){
@@ -60,7 +60,7 @@ Page({
   onShow(){if(this.book){this.update();if(this.data.panel==='today')this.review()}},
   onHide(){if(this.spin){clearTimeout(this.spin);this.spin=null;this.paint()}},
   onUnload(){clearTimeout(this.spin)},
-  current(){return this.sample||this.book},
+  current(){return this.sample||(this.decorDraft?{...this.book,...this.decorDraft}:this.book)},
   update(){
     const w=this.current(), objects=M.state(w), now=new Date(), key=J.dateKey(now)
     this.objects=objects
@@ -158,11 +158,12 @@ Page({
   touchEnd(e){
     if(!this.drag)return
     const moved=this.drag.moved;this.drag=null
-    if(moved){if(!this.sample&&!this.data.readError)try{this.book=M.write(wx,{...this.book,view:this.view})}catch(_){};return}
+    if(moved){if(!this.sample&&!this.data.readError&&!this.decorDraft)try{this.book=M.write(wx,{...this.book,view:this.view})}catch(_){};return}
     const t=e.changedTouches[0], r=this.rect
     if(!t||!r)return
     const x=(t.clientX-r.left)*G.W/r.width,y=(t.clientY-r.top+(this.scroll||0)-(this.rectScroll||0))*G.H/r.height
     const dot=[...(this.dots||[])].reverse().filter(p=>Math.hypot(p.x-x,p.y-y)<Math.max(this.minTap||26,p.r)).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0]
+    if(this.decorDraft)return
     if(dot?.id==='prop')this.arrange()
     else if(dot?.id==='light'||dot?.id==='path')this.panelTo({panel:'choiceObject',headline:dot.id==='light'?'窗灯':'草坡小路',choiceLogs:[],choiceText:'这里的变化来自你亲手确认的进展。'})
     else if(dot?.id?.endsWith('-choice'))this.openChoiceObject(dot.id.slice(0,-7))
@@ -232,9 +233,44 @@ Page({
     const next=c.legacy?M.edit(this.book,c.id,{done:true}):{...this.book,choices:this.book.choices.map(x=>x.proof===c.id?{...x,finished:true}:x)}
     if(this.commit(next))this.setData({feedback:'已收好这张纸条'})
   },
-  arrange(){this.panelTo({panel:'arrange',status:''})},
-  place(e){if(!this.sample)this.commit({...this.book,prop:id(e),view:this.view})},
-  setWeather(e){if(!this.sample)this.commit({...this.book,weather:id(e),view:this.view})},
+  arrange(){
+    if(this.sample||this.data.readError||this.decorDraft)return
+    clearTimeout(this.spin);this.spin=null;this.flash=null
+    this.decorView=this.view.slice()
+    this.decorDraft={prop:this.book.prop,weather:this.book.weather}
+    const [,b]=G.position('prop')
+    this.view=[-b,.12]
+    this.setData({decorating:true,status:'',prop:this.book.prop,weatherNow:this.book.weather},()=>{
+      // The planet stays mounted. Re-measure after the header compacts for phone layouts.
+      if(wx.pageScrollTo)wx.pageScrollTo({scrollTop:0,duration:0})
+      this.mountWorld()
+    })
+    this.paint()
+  },
+  place(e){
+    const prop=id(e)
+    if(!this.decorDraft||!M.props.includes(prop))return
+    this.decorDraft={...this.decorDraft,prop}
+    this.flash='prop';this.setData({prop,status:''});this.paint()
+  },
+  setWeather(e){
+    const weather=id(e)
+    if(!this.decorDraft||!M.skies.includes(weather))return
+    this.decorDraft={...this.decorDraft,weather}
+    this.setData({weatherNow:weather,status:''});this.paint()
+  },
+  endDecor(saved){
+    this.decorDraft=null;this.flash=null
+    if(!saved)this.view=this.decorView.slice()
+    this.decorView=null
+    this.setData({decorating:false,status:'',...(saved?{feedback:'布置已保存'}:{})},()=>this.mountWorld())
+    this.update()
+  },
+  cancelDecor(){if(this.decorDraft)this.endDecor(false)},
+  saveDecor(){
+    if(!this.decorDraft)return
+    if(this.commit({...this.book,...this.decorDraft,view:this.view},'没能保存布置。再试一次，或取消。'))this.endDecor(true)
+  },
   menu(){this.panelTo({panel:'menu',status:''})},
   reducing(){try{wx.setStorageSync('sp.world.reduce',!this.data.reducing);this.setData({reducing:!this.data.reducing})}catch(_){this.setData({status:'没能保存设置。'})}},
   demo(){if(this.sample)return;this.sample=M.demo();this.view=this.sample.view.slice();this.update();this.panelTo({panel:'',feedback:'示例 · 不计入你的记录'});this.reveal(this.sample.objects[0].id)},

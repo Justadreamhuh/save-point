@@ -133,3 +133,35 @@ test('an open panel invalidates any pending native Canvas mount; going back remo
   delete require.cache[modulePath]
   delete global.wx;delete global.Page
 })
+
+test('live decoration previews, can cancel, and only confirms successful writes',()=>{
+  let page,full=false
+  const storage=mem(), save=storage.setStorageSync
+  global.wx={...storage,setStorageSync:(k,v)=>{if(full&&k===M.KEY)throw Error('FULL');save(k,v)}}
+  global.Page=obj=>{page=obj;page.setData=(patch,cb)=>{Object.assign(page.data,patch);if(cb)cb()}}
+  const mod=require.resolve('../miniprogram/pages/planet/index')
+  delete require.cache[mod]
+  require(mod)
+  const event=id=>({currentTarget:{dataset:{id}}})
+  page.onLoad()
+  const oldView=page.view.slice()
+  page.arrange();page.place(event('radio'));page.setWeather(event('rain'))
+  assert.equal(page.data.panel,'')
+  assert.equal(page.current().prop,'radio')
+  assert.equal(page.current().weather,'rain')
+  assert.equal(page.book.prop,'lamp')
+  page.cancelDecor()
+  assert.equal(page.current().weather,'sun')
+  assert.deepEqual(page.view,oldView)
+  page.arrange();page.place(event('radio'))
+  full=true;page.saveDecor()
+  assert.equal(page.data.decorating,true)
+  assert.equal(page.book.prop,'lamp')
+  assert.equal(page.current().prop,'radio')
+  full=false;page.saveDecor()
+  assert.equal(page.data.decorating,false)
+  assert.equal(M.open(storage,S).prop,'radio')
+  assert.equal(M.open(storage,S).entries.length,0)
+  delete require.cache[mod]
+  delete global.wx;delete global.Page
+})
