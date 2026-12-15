@@ -103,3 +103,33 @@ test('actual native Page adapter handles drafts, failed writes, save, replay, ex
   page.onUnload()
   delete global.wx;delete global.Page
 })
+
+test('an open panel invalidates any pending native Canvas mount; going back remounts it',()=>{
+  let page,query
+  const storage=mem()
+  global.wx={...storage,getWindowInfo:()=>({pixelRatio:2}),
+    createSelectorQuery:()=>({select:()=>({fields:()=>({exec:cb=>{query=cb}})})}),
+    pageScrollTo(){},nextTick:fn=>fn()}
+  global.Page=obj=>{page=obj;page.setData=(patch,cb)=>{Object.assign(page.data,patch);if(cb)cb()}}
+  const modulePath=require.resolve('../miniprogram/pages/planet/index')
+  delete require.cache[modulePath]
+  require(modulePath)
+  page.onLoad()
+  page.onReady()
+  const oldQuery=query
+  page.openWrite()
+  let count=0
+  const fake={getContext:()=>{count++;return {scale(){}}}}
+  oldQuery([{node:fake,width:320,height:275,left:0,top:0}])
+  assert.equal(count,0)
+  assert.equal(page.data.cameraReady,false)
+  page.paint=()=>{}
+  page.close()
+  assert.notEqual(query,oldQuery)
+  query([{node:fake,width:320,height:275,left:0,top:0}])
+  assert.equal(count,1)
+  assert.equal(page.data.cameraReady,true)
+  assert.ok(page.minTap*320/G.W>=22)
+  delete require.cache[modulePath]
+  delete global.wx;delete global.Page
+})

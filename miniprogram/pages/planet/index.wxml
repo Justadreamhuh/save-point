@@ -1,4 +1,4 @@
-<view class="planet-app" style="padding-top: {{top}}px">
+<view wx:if="{{!panel}}" class="planet-app" style="padding-top: {{top}}px">
   <view class="masthead">
     <view class="wordmark"><image src="/assets/bunny.png" class="mark" mode="aspectFit" /><text>SAVE POINT</text></view>
     <button class="quiet small gear" bindtap="menu" aria-label="设置">设置</button>
@@ -9,7 +9,7 @@
     <view class="sub">记下今天，养大你的星球。</view>
   </view>
   <view class="frame">
-    <view class="bar"><text class="bar-dots">● ● ●</text><text>窗边工作室</text><text class="bar-code">01</text></view>
+    <view class="bar"><text class="bar-tag">SAVE_01</text><text>窗边工作室</text><text class="bar-code">LOCAL</text></view>
     <view class="viewport">
       <view class="fallback {{cameraReady ? 'fallback-hidden' : ''}}">星球暂时打不开，你仍然可以记录和回看。</view>
       <canvas id="world" type="2d" class="world" disable-scroll="{{true}}" bindtouchstart="touchStart" catchtouchmove="touchMove" bindtouchend="touchEnd" bindtouchcancel="cancelTouch"></canvas>
@@ -29,14 +29,15 @@
   <view class="below">
     <view class="split"><text class="section-title">星球上的物件</text><button class="quiet small" bindtap="history">查看全部记录</button></view>
     <view wx:if="{{!objects.length}}" class="sub empty-list">存下第一句，这里就会多一样东西。</view>
-    <button wx:for="{{objects}}" wx:key="id" data-id="{{item.id}}" class="object-row" bindtap="oClick"><text>{{item.name}}</text><text class="row-meta">{{item.logs.length}} 条原话 ›</text></button>
+    <button wx:for="{{objects}}" wx:key="id" data-id="{{item.id}}" class="object-row" bindtap="oClick"><view class="object-label"><view class="object-tag tag-{{item.kind}}"></view><text>{{item.name}}</text></view><text class="row-meta">{{item.logs.length}} 条原话 ›</text></button>
   </view>
 </view>
 
-<view wx:if="{{panel}}" class="overlay">
-  <view class="shade" bindtap="close"></view>
-  <view class="sheet" role="dialog">
-    <view class="handle"></view>
+<view wx:else class="planet-app panel-page" style="padding-top: {{top}}px">
+  <view class="masthead"><view class="wordmark"><text>SAVE POINT</text></view><button class="quiet small gear" bindtap="close">返回星球</button></view>
+  <view class="sheet">
+    <view class="bar panel-bar"><text class="bar-tag">●</text><text>{{panel === 'write' ? '新建存档' : '星球档案'}}</text><text class="bar-code">LOCAL</text></view>
+    <view class="sheet-body">
     <view class="sheet-head">
       <view wx:if="{{panel === 'write'}}">{{editing ? '编辑记录' : '记一笔'}}</view>
       <view wx:elif="{{panel === 'today'}}">看今天</view>
@@ -47,11 +48,13 @@
       <view wx:elif="{{panel === 'move'}}">换个物件</view>
       <view wx:elif="{{panel === 'choiceObject'}}">{{headline}}</view>
       <view wx:else>设置</view>
-      <button class="quiet small" bindtap="close">关闭</button>
+
     </view>
     <view wx:if="{{panel === 'write'}}">
       <view wx:if="{{targetName && !editing}}" class="sub">放进「{{targetName}}」</view>
       <textarea class="editor" data-field="entry" value="{{text}}" maxlength="1200" placeholder="今天想留下什么？一句就够。" bindinput="type" confirm-type="done" cursor-spacing="20"></textarea>
+      <view class="status" aria-live="polite">{{status || draftStatus}}</view>
+      <button class="primary" bindtap="save" disabled="{{!text || readError}}">保存</button>
       <view wx:if="{{!editing}}">
         <view class="split soft-line"><button class="quiet" bindtap="togglePick">{{targetName ? '换个物件' : '放到物件里（可选）'}}</button><button class="quiet" bindtap="done">{{did ? '✓ 我做到了' : '我做到了'}}</button></view>
         <view wx:if="{{picking}}" class="tray">
@@ -64,8 +67,7 @@
         </view>
         <view wx:if="{{did}}" class="soft-line"><button class="chip {{milestone ? 'selected' : ''}}" bindtap="milestone">{{milestone ? '✓ 完成了一个阶段' : '这一步完成了一个阶段'}}</button></view>
       </view>
-      <view class="status" aria-live="polite">{{status || draftStatus}}</view>
-      <button class="primary" bindtap="save" disabled="{{!text || readError}}">保存</button>
+
     </view>
 
     <view wx:elif="{{panel === 'today'}}">
@@ -127,5 +129,6 @@
       <button wx:if="{{!readError && !isDemo}}" class="object-row" bindtap="import">从文件导入</button>
     </view>
     <view wx:if="{{panel !== 'write' && status}}" class="status">{{status}}</view>
+    </view>
   </view>
 </view>

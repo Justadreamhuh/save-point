@@ -37,7 +37,7 @@ const wx={
   createSelectorQuery:()=>({select(selector){return {fields(){return {exec(fn){const node=root.querySelector(selector);if(!node){fn([null]);return}const r=node.getBoundingClientRect();fn([{node,width:r.width,height:r.height,top:r.top,left:r.left}])}}}}}}),
   getStorageSync:loadKey,setStorageSync:(k,v)=>localStorage.setItem(k,JSON.stringify(v)),
   removeStorageSync:k=>localStorage.removeItem(k),
-  pageScrollTo:({scrollTop})=>window.scrollTo(0,scrollTop),
+  pageScrollTo:({scrollTop})=>{window.scrollTo(0,scrollTop);app.onPageScroll({scrollTop})},
   showToast:({title})=>{toast.textContent=title; clearTimeout(timer);timer=setTimeout(()=>toast.textContent='',2100)},
   showModal:cfg=>popup({...cfg,content:cfg.content?.replace('将打开微信分享面板。建议只发给自己的文件传输助手。','预览版将下载到当前设备。').replace('微信小程序缓存','浏览器本地存储')}),
   showActionSheet:cfg=>popup({...cfg,itemList:cfg.itemList.map(x=>x.replace('从聊天文件导入','从本机文件导入'))}),
@@ -62,7 +62,7 @@ const wx={
 const events=new Map([['bindinput','input'],['bindtap','click'],['bindtouchstart','pointerdown'],['catchtouchmove','pointermove'],['bindtouchend','pointerup'],['bindtouchcancel','pointercancel']])
 function invoke(node,e,key){
   const point={clientX:e.clientX,clientY:e.clientY}
-  if(key==='pointerdown'){app.rect={...app.rect,top:node.getBoundingClientRect().top,left:node.getBoundingClientRect().left};node.setPointerCapture(e.pointerId)}
+  if(key==='pointerdown'){const r=node.getBoundingClientRect();app.rect={...app.rect,top:r.top,left:r.left};app.rectScroll=app.scroll=window.scrollY;node.setPointerCapture(e.pointerId)}
   if(key==='pointermove'&&!node.hasPointerCapture(e.pointerId))return
   app[node._actions[key]]({detail:{value:e.target.value},currentTarget:node,touches:key==='pointerup'?[]:[point],changedTouches:[point]})
 }
@@ -106,7 +106,7 @@ function repaint(){
 }
 function Page(page){
   app=page
-  app.setData=patch=>{Object.assign(app.data,patch);if(!queued){queued=true;queueMicrotask(repaint)}}
+  app.setData=(patch,cb)=>{Object.assign(app.data,patch);if(!queued){queued=true;queueMicrotask(repaint)}if(cb)queueMicrotask(cb)}
   app.onLoad()
   repaint()
   app.onReady()

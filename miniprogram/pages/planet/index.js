@@ -26,13 +26,16 @@ Page({
     }catch(_){}
     this.update()
   },
-  onReady(){
+  onReady(){this.mountWorld()},
+  mountWorld(){
+    if(this.data.panel)return
+    const generation=this.worldGeneration||0
     try{
       wx.createSelectorQuery().select('#world').fields({node:true,size:true,rect:true}).exec(([r])=>{
-        if(!r||!r.node||!r.width||!r.height)return
+        if(this.data.panel||generation!==(this.worldGeneration||0)||!r||!r.node||!r.width||!r.height)return
         try{
           const scale=Math.min(2,wx.getWindowInfo?wx.getWindowInfo().pixelRatio:1)||1
-          this.canvas=r.node;this.rect=r;this.rectScroll=this.scroll||0;this.ctx=r.node.getContext('2d')
+          this.canvas=r.node;this.rect=r;this.minTap=22*G.W/r.width;this.rectScroll=this.scroll||0;this.ctx=r.node.getContext('2d')
           this.canvas.width=Math.round(r.width*scale);this.canvas.height=Math.round(r.height*scale)
           this.ctx.scale(this.canvas.width/G.W,this.canvas.height/G.H)
           this.paint()
@@ -40,6 +43,18 @@ Page({
         }catch(_){this.ctx=null}
       })
     }catch(_){}
+  },
+  panelTo(patch){
+    const was=!!this.data.panel, now=!!patch.panel, changed=patch.panel!==this.data.panel
+    if(was!==now){
+      this.worldGeneration=(this.worldGeneration||0)+1
+      this.ctx=null;this.rect=null;this.dots=[];this.drag=null
+      patch={...patch,cameraReady:false}
+    }
+    this.setData(patch,()=>{
+      if(changed&&wx.pageScrollTo)wx.pageScrollTo({scrollTop:0,duration:0})
+      if(was&&!now){if(wx.nextTick)wx.nextTick(()=>this.mountWorld());else this.mountWorld()}
+    })
   },
   onPageScroll({scrollTop}){this.scroll=scrollTop},
   onShow(){if(this.book){this.update();if(this.data.panel==='today')this.review()}},
@@ -69,7 +84,7 @@ Page({
   },
   openWrite(){
     if(this.sample||this.data.readError)return
-    this.setData({panel:'write',status:'',editing:'',picking:false,did:false,milestone:false,kind:'stone',nameDraft:''})
+    this.panelTo({panel:'write',status:'',editing:'',picking:false,did:false,milestone:false,kind:'stone',nameDraft:''})
   },
   attachWrite(){
     if(this.sample||!this.data.active)return
@@ -99,7 +114,7 @@ Page({
       const o=this.objects.find(x=>x.id===saved.object)
       if(!d.editing){try{wx.setStorageSync(M.DRAFT,{text:'',target:''});}catch(_){}}
       const suspended=this.suspendedDraft;this.suspendedDraft=null
-      this.setData({panel:'',text:suspended?.text||'',target:suspended?.target||'',targetName:suspended?.targetName||'',status:'',editing:'',draftStatus:suspended?.draftStatus||'',
+      this.panelTo({panel:'',text:suspended?.text||'',target:suspended?.target||'',targetName:suspended?.targetName||'',status:'',editing:'',draftStatus:suspended?.draftStatus||'',
         feedback:d.editing?'已更新原话':'已保存 · '+summary(saved,o)})
       if(!d.editing)this.reveal(o.id)
     }catch(_){this.setData({status:'保存失败，文字还在。'})}finally{this.busy=false}
@@ -107,7 +122,7 @@ Page({
   close(){
     const d=this.suspendedDraft
     this.suspendedDraft=null
-    this.setData({panel:'',status:'',editing:'',choice:null,...(d||{})})
+    this.panelTo({panel:'',status:'',editing:'',choice:null,...(d||{})})
   },
   reveal(object,at=object){
     this.flash=object
@@ -147,9 +162,9 @@ Page({
     const t=e.changedTouches[0], r=this.rect
     if(!t||!r)return
     const x=(t.clientX-r.left)*G.W/r.width,y=(t.clientY-r.top+(this.scroll||0)-(this.rectScroll||0))*G.H/r.height
-    const dot=[...(this.dots||[])].reverse().filter(p=>Math.hypot(p.x-x,p.y-y)<Math.max(22,p.r)).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0]
+    const dot=[...(this.dots||[])].reverse().filter(p=>Math.hypot(p.x-x,p.y-y)<Math.max(this.minTap||26,p.r)).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0]
     if(dot?.id==='prop')this.arrange()
-    else if(dot?.id==='light'||dot?.id==='path')this.setData({panel:'choiceObject',headline:dot.id==='light'?'窗灯':'草坡小路',choiceLogs:[],choiceText:'这里的变化来自你亲手确认的进展。'})
+    else if(dot?.id==='light'||dot?.id==='path')this.panelTo({panel:'choiceObject',headline:dot.id==='light'?'窗灯':'草坡小路',choiceLogs:[],choiceText:'这里的变化来自你亲手确认的进展。'})
     else if(dot?.id?.endsWith('-choice'))this.openChoiceObject(dot.id.slice(0,-7))
     else if(dot)this.showObject(dot.id)
   },
@@ -158,20 +173,20 @@ Page({
   showObject(object){
     const o=this.objects.find(x=>x.id===object)
     if(!o)return
-    this.setData({panel:'object',active:{...o,sub:o.stage?(o.kind==='score'?'琴谱已翻开':'有了新样子'):'原话都在这里'}})
+    this.panelTo({panel:'object',active:{...o,sub:o.stage?(o.kind==='score'?'琴谱已翻开':'有了新样子'):'原话都在这里'}})
   },
   openChoiceObject(proof){
     const w=this.current(),c=w.choices.find(x=>x.proof===proof)
     if(!c)return
     const entries=c.sources.map(k=>w.entries.find(e=>e.id===k)).filter(Boolean)
-    this.setData({panel:'choiceObject',headline:c.kind==='record'?'唱片':'明天的纸条',choiceText:c.text,choiceLogs:entries})
+    this.panelTo({panel:'choiceObject',headline:c.kind==='record'?'唱片':'明天的纸条',choiceText:c.text,choiceLogs:entries})
   },
-  history(){this.setData({panel:'all',status:''})},
+  history(){this.panelTo({panel:'all',status:''})},
   review(){
     const w=this.current(), today=this.sample?w.entries:w.entries.filter(x=>x.date===J.dateKey(new Date()))
     const latest=today[0], o=latest&&this.objects.find(x=>x.id===latest.object)
     const proof=today.find(e=>M.routes(w,e).length)
-    this.setData({panel:'today',today,headline:latest?summary(latest,o):'今天还没记录',reviewAll:false,proof:proof?.id||'',routes:M.routes(w,proof),choice:null,status:''})
+    this.panelTo({panel:'today',today,headline:latest?summary(latest,o):'今天还没记录',reviewAll:false,proof:proof?.id||'',routes:M.routes(w,proof),choice:null,status:''})
   },
   expand(){this.setData({reviewAll:!this.data.reviewAll})},
   offer(e){this.setData({choice:this.data.routes.find(x=>x.id===id(e))||null,choiceText:'',status:''})},
@@ -180,7 +195,7 @@ Page({
     const d=this.data
     if(!d.choice||this.sample)return
     if(d.choice.id==='carry'&&!d.choiceText.trim()){this.setData({status:'先写一句想接着做的事。'});return}
-    try{if(this.commit(M.choose(this.book,d.proof,d.choice.id,d.choiceText))){this.setData({panel:'',choice:null,feedback:titles[d.choice.id],status:''});const e=this.book.entries.find(x=>x.id===d.proof);const anchor=d.choice.id==='light'||d.choice.id==='path'?d.choice.id:e.id+'-choice';this.reveal(anchor,d.choice.id==='light'||d.choice.id==='path'?anchor:e.object+'-choice')}}catch(_){this.setData({status:'还没保存这个选择。'})}
+    try{if(this.commit(M.choose(this.book,d.proof,d.choice.id,d.choiceText))){this.panelTo({panel:'',choice:null,feedback:titles[d.choice.id],status:''});const e=this.book.entries.find(x=>x.id===d.proof);const anchor=d.choice.id==='light'||d.choice.id==='path'?d.choice.id:e.id+'-choice';this.reveal(anchor,d.choice.id==='light'||d.choice.id==='path'?anchor:e.object+'-choice')}}catch(_){this.setData({status:'还没保存这个选择。'})}
   },
   skip(){
     if(this.data.proof&&!this.sample){try{if(!this.commit(M.choose(this.book,this.data.proof,'skip')))return}catch(_){return}}
@@ -188,15 +203,15 @@ Page({
   },
   record(e){
     const row=this.current().entries.find(x=>x.id===id(e))
-    if(row)this.setData({panel:'record',row,status:''})
+    if(row)this.panelTo({panel:'record',row,status:''})
   },
   edit(){
     if(this.sample)return
     const d=this.data
     this.suspendedDraft={text:d.text,target:d.target,targetName:d.targetName,draftStatus:d.draftStatus}
-    this.setData({panel:'write',text:d.row.text,target:'',targetName:'',editing:d.row.id,picking:false,status:'',draftStatus:''})
+    this.panelTo({panel:'write',text:d.row.text,target:'',targetName:'',editing:d.row.id,picking:false,status:'',draftStatus:''})
   },
-  move(){this.setData({panel:'move',moveId:this.data.row.id,status:''})},
+  move(){this.panelTo({panel:'move',moveId:this.data.row.id,status:''})},
   moveTo(e){
     if(this.sample)return
     try{
@@ -217,13 +232,13 @@ Page({
     const next=c.legacy?M.edit(this.book,c.id,{done:true}):{...this.book,choices:this.book.choices.map(x=>x.proof===c.id?{...x,finished:true}:x)}
     if(this.commit(next))this.setData({feedback:'已收好这张纸条'})
   },
-  arrange(){this.setData({panel:'arrange',status:''})},
+  arrange(){this.panelTo({panel:'arrange',status:''})},
   place(e){if(!this.sample)this.commit({...this.book,prop:id(e),view:this.view})},
   setWeather(e){if(!this.sample)this.commit({...this.book,weather:id(e),view:this.view})},
-  menu(){this.setData({panel:'menu',status:''})},
+  menu(){this.panelTo({panel:'menu',status:''})},
   reducing(){try{wx.setStorageSync('sp.world.reduce',!this.data.reducing);this.setData({reducing:!this.data.reducing})}catch(_){this.setData({status:'没能保存设置。'})}},
-  demo(){if(this.sample)return;this.sample=M.demo();this.view=this.sample.view.slice();this.update();this.setData({panel:'',feedback:'示例 · 不计入你的记录'});this.reveal(this.sample.objects[0].id)},
-  endDemo(){clearTimeout(this.spin);this.spin=null;this.sample=null;this.flash=null;this.view=this.book.view.slice();this.update();this.setData({panel:'',feedback:''})},
+  demo(){if(this.sample)return;this.sample=M.demo();this.view=this.sample.view.slice();this.update();this.panelTo({panel:'',feedback:'示例 · 不计入你的记录'});this.reveal(this.sample.objects[0].id)},
+  endDemo(){clearTimeout(this.spin);this.spin=null;this.sample=null;this.flash=null;this.view=this.book.view.slice();this.update();this.panelTo({panel:'',feedback:''})},
   export(){
     wx.showModal({title:'导出明文备份？',content:'文件包含你的原话。请只保存到自己能访问的地方。',confirmText:'导出',success:r=>{
       if(!r.confirm)return
