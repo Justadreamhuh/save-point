@@ -1,0 +1,8 @@
+{
+  "navigationStyle": "default",
+  "navigationBarTitleText": "日历",
+  "navigationBarBackgroundColor": "#F7F6F0",
+  "navigationBarTextStyle": "black",
+  "backgroundColor": "#F7F6F0",
+  "disableScroll": false
+}

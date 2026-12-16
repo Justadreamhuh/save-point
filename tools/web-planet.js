@@ -2,7 +2,8 @@
 const root=document.querySelector('main')
 const dialog=document.querySelector('dialog')
 const toast=document.querySelector('#toast')
-let timer,app,queued=false,refreshing=false
+let timer,app,home,calendar=false,queued=false
+const extraStyle=el('style');document.head.append(extraStyle)
 function el(tag,text){
   const node=document.createElement(tag)
   if(text!==undefined) node.textContent=text
@@ -37,7 +38,19 @@ const wx={
   createSelectorQuery:()=>({select(selector){return {fields(){return {exec(fn){const node=root.querySelector(selector);if(!node){fn([null]);return}const r=node.getBoundingClientRect();fn([{node,width:r.width,height:r.height,top:r.top,left:r.left}])}}}}}}),
   getStorageSync:loadKey,setStorageSync:(k,v)=>localStorage.setItem(k,JSON.stringify(v)),
   removeStorageSync:k=>localStorage.removeItem(k),
-  pageScrollTo:({scrollTop})=>{window.scrollTo(0,scrollTop);app.onPageScroll({scrollTop})},
+  pageScrollTo:({scrollTop})=>{window.scrollTo(0,scrollTop);app.onPageScroll?.({scrollTop})},
+  navigateTo:({url})=>{
+    if(!url.startsWith('/pages/calendar/index'))return
+    app.onHide?.();calendar=true
+    extraStyle.textContent=calendarCss
+    calendarFactory(page=>{app=page;bindPage(page)})
+    app.onLoad({date:url.split('?date=')[1]||''});app.onShow();window.scrollTo(0,0)
+  },
+  navigateBack:()=>{
+    if(!calendar)return
+    calendar=false;extraStyle.textContent='';app=home
+    app.ctx=null;app.onShow();repaint();app.mountWorld();window.scrollTo(0,0)
+  },
   showToast:({title})=>{toast.textContent=title; clearTimeout(timer);timer=setTimeout(()=>toast.textContent='',2100)},
   showModal:cfg=>popup({...cfg,content:cfg.content?.replace('将打开微信分享面板。建议只发给自己的文件传输助手。','预览版将下载到当前设备。').replace('微信小程序缓存','浏览器本地存储')}),
   showActionSheet:cfg=>popup({...cfg,itemList:cfg.itemList.map(x=>x.replace('从聊天文件导入','从本机文件导入'))}),
@@ -61,6 +74,7 @@ const wx={
 }
 const events=new Map([['bindinput','input'],['bindtap','click'],['bindtouchstart','pointerdown'],['catchtouchmove','pointermove'],['bindtouchend','pointerup'],['bindtouchcancel','pointercancel']])
 function invoke(node,e,key){
+  if(key==='click'&&node._actions[key]==='$back'){wx.navigateBack();return}
   const point={clientX:e.clientX,clientY:e.clientY}
   if(key==='pointerdown'){const r=node.getBoundingClientRect();app.rect={...app.rect,top:r.top,left:r.left};app.rectScroll=app.scroll=window.scrollY;node.setPointerCapture(e.pointerId)}
   if(key==='pointermove'&&!node.hasPointerCapture(e.pointerId))return
@@ -85,7 +99,10 @@ function repaint(){
     }
     parent.append(node);const old=parent;parent=node;children();parent=old
   }
-  template(app.data,element,append)
+  if(calendar){
+    element('view',{class:'calendar-preview-nav'},()=>element('button',{bindtap:'$back'},()=>append('‹ 星球')))
+    calendarTemplate(app.data,element,append)
+  }else template(app.data,element,append)
   function sync(a,b){
     const aa=Array.from(a.childNodes),bb=Array.from(b.childNodes)
     for(let i=0;i<Math.max(aa.length,bb.length);i++){
@@ -104,13 +121,15 @@ function repaint(){
   }
   sync(root,out)
 }
+function bindPage(page){
+  page.setData=(patch,cb)=>{Object.assign(page.data,patch);if(!queued){queued=true;queueMicrotask(repaint)}if(cb)queueMicrotask(cb)}
+}
 function Page(page){
-  app=page
-  app.setData=(patch,cb)=>{Object.assign(app.data,patch);if(!queued){queued=true;queueMicrotask(repaint)}if(cb)queueMicrotask(cb)}
+  home=app=page;bindPage(page)
   app.onLoad()
   repaint()
   app.onReady()
-  window.addEventListener('resize',()=>app.onReady())
-  document.addEventListener('visibilitychange',()=>document.hidden?app.onHide():app.onShow())
-  window.addEventListener('pagehide',()=>app.onHide())
+  window.addEventListener('resize',()=>app.onReady?.())
+  document.addEventListener('visibilitychange',()=>document.hidden?app.onHide?.():app.onShow?.())
+  window.addEventListener('pagehide',()=>app.onHide?.())
 }

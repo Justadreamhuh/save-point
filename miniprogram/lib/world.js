@@ -5,7 +5,13 @@ const names={stone:'小石头',ticket:'票根',butterfly:'蝴蝶',score:'琴谱'
 const props=['lamp','radio']
 const skies=['sun','cloud','rain']
 const faces=['点亮窗台','做成一张唱片','夹一张明天的纸条','接通草坡小路']
-const empty=()=>({format:FORMAT,objects:[],entries:[],choices:[],weather:'sun',prop:'lamp',view:[.12,.14]})
+const eventCards=[
+  {id:'advance',title:'再走一步',detail:'在码头立块路牌',glyph:'↗',reward:'码头多了一块路牌',complete:'路牌旁多铺了两块路石',doneLabel:'我做到了'},
+  {id:'rest',title:'歇一会儿',detail:'点亮一扇窗',glyph:'☼',reward:'窗灯亮了',complete:'窗边开了三朵花',doneLabel:'我歇过了'},
+  {id:'play',title:'做点喜欢的',detail:'留一张唱片',glyph:'♪',reward:'工作室多了一张唱片',complete:'工作室旁多了两个音符',doneLabel:'我去玩了'}
+]
+const eventKinds=new Set(eventCards.map(c=>c.id))
+const empty=()=>({format:FORMAT,objects:[],entries:[],choices:[],eventDays:{},weather:'sun',prop:'lamp',view:[.12,.14]})
 const ids=x=>typeof x==='string'&&/^[0-9a-z-]{1,64}$/.test(x)
 const clean=(x,n)=>{if(typeof x!=='string'||x.length>n)throw Error('INVALID');return x.trim()}
 const requireThat=ok=>{if(!ok)throw Error('INVALID')}
@@ -37,6 +43,16 @@ function normalize(w){
     if(c.kind==='record'&&(c.sources.length!==2||c.sources[0]!==c.proof||c.sources[0]===c.sources[1]||c.sources.some(id=>entries.get(id)?.object!==c.object)))continue
     if(c.kind==='carry'&&!text)continue
     result.choices.push({proof:c.proof,object:c.object,kind:c.kind,text,sources:c.kind==='record'?c.sources.slice():[],finished:c.finished===true})
+  }
+  const dayMap=w.eventDays
+  requireThat(dayMap===undefined||(dayMap&&typeof dayMap==='object'&&!Array.isArray(dayMap)))
+  for(const [date,slot] of Object.entries(dayMap||{})){
+    requireThat(/^\d{4}-\d{2}-\d{2}$/.test(date)&&slot&&ids(slot.proof)&&typeof slot.pick==='string'&&(!slot.pick||eventKinds.has(slot.pick)))
+    const nextStep=clean(slot.nextStep,160)
+    const proof=entries.get(slot.proof)
+    if(!proof||proof.date!==date)continue
+    requireThat(slot.pick||!nextStep)
+    result.eventDays[date]={proof:slot.proof,pick:slot.pick,nextStep,done:!!(nextStep&&slot.done===true)}
   }
   return result
 }
@@ -120,6 +136,38 @@ function carry(w,today){
   }
   return null
 }
+function offerDay(w,e){
+  if(!e||w.eventDays?.[e.date])return w
+  return normalize({...w,eventDays:{...w.eventDays,[e.date]:{proof:e.id,pick:'',nextStep:'',done:false}}})
+}
+function cardsFor(w,date){
+  const proof=w.entries.find(e=>e.id===w.eventDays?.[date]?.proof)
+  const piano=proof&&(/弹琴|钢琴|小节|和弦|练琴/.test(proof.text)||w.objects.some(o=>o.id===proof.object&&o.kind==='score'))
+  const text=piano?['把最卡的两小节再弹一遍。','倒杯水，安静坐两分钟。','放首喜欢的歌，随便弹两下。']:
+    ['挑一件今天没做完的事，先做两分钟。','把手机放在一边，慢慢喝杯水。','找个顺眼的小东西，拍张照。']
+  return eventCards.map((c,i)=>({...c,suggest:text[i]}))
+}
+function pickDay(w,date,pick){
+  const slot=w.eventDays?.[date]
+  requireThat(slot&&!slot.pick&&eventKinds.has(pick))
+  return normalize({...w,eventDays:{...w.eventDays,[date]:{...slot,pick}}})
+}
+function saveStep(w,date,text){
+  const slot=w.eventDays?.[date]
+  requireThat(slot?.pick&&!slot.done)
+  return normalize({...w,eventDays:{...w.eventDays,[date]:{...slot,nextStep:clean(text,160)}}})
+}
+function finishStep(w,date){
+  const slot=w.eventDays?.[date]
+  requireThat(slot?.pick&&slot.nextStep&&!slot.done)
+  return normalize({...w,eventDays:{...w.eventDays,[date]:{...slot,done:true}}})
+}
+function nextEvent(w){
+  const days=Object.keys(w.eventDays||{}).sort().reverse()
+  const pending=days.find(day=>!w.eventDays[day].pick)
+  const step=days.find(day=>w.eventDays[day].nextStep&&!w.eventDays[day].done)
+  return {pending,step}
+}
 function restore(w,raw){
   const other=raw.format===J.FORMAT?migrate(J.read(raw)):normalize(raw)
   const ids=new Set(w.entries.map(e=>e.id)), newEntries=other.entries.filter(e=>!ids.has(e.id))
@@ -128,9 +176,13 @@ function restore(w,raw){
   const addedObjects=other.objects.filter(o=>active.has(o.id)&&!localObjects.has(o.id))
   const accepted=new Set(newEntries.map(e=>e.id))
   const useIncoming=!w.entries.length&&!w.choices.length
-  const book=normalize({...w,view:useIncoming?other.view:w.view,weather:useIncoming?other.weather:w.weather,prop:useIncoming?other.prop:w.prop,
+  const eventDays={...w.eventDays}
+  const present=new Set([...w.entries,...newEntries].map(e=>e.id))
+  let eventCount=0
+  for(const [date,slot] of Object.entries(other.eventDays||{}))if(!eventDays[date]&&present.has(slot.proof)){eventDays[date]=slot;eventCount++}
+  const book=normalize({...w,eventDays,view:useIncoming?other.view:w.view,weather:useIncoming?other.weather:w.weather,prop:useIncoming?other.prop:w.prop,
     objects:[...w.objects,...addedObjects],entries:[...w.entries,...newEntries],choices:[...w.choices,...other.choices.filter(c=>accepted.has(c.proof))]})
-  return {book,count:newEntries.length}
+  return {book,count:newEntries.length,eventCount}
 }
 const demo=()=>{const w=add(empty(),{text:'听到一段配乐，有点想重新弹琴。',kind:'score'},new Date(2025,1,1,21));const o=w.objects[0];return add(w,{text:'弹完了前八小节。',object:o.id,flag:'done'},new Date(2025,1,3,21))}
-module.exports={KEY,DRAFT,FORMAT,names,props,skies,empty,open,write,serialize,normalize,migrate,add,edit,remove,state,routes,choose,carry,restore,demo}
+module.exports={KEY,DRAFT,FORMAT,names,props,skies,empty,open,write,serialize,normalize,migrate,add,edit,remove,state,routes,choose,carry,restore,demo,eventCards,offerDay,cardsFor,pickDay,saveStep,finishStep,nextEvent}

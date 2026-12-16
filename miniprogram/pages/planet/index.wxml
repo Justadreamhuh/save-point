@@ -4,18 +4,14 @@
     <button wx:if="{{decorating}}" class="quiet small gear" bindtap="cancelDecor">取消布置</button><button wx:else class="quiet small gear" bindtap="menu" aria-label="设置">设置</button>
   </view>
   <view class="intro">
-    <view class="date">{{stamp}} <text class="date-dot">●</text> {{isDemo ? '示例' : '本机存档'}}</view>
     <view class="hero-title">{{decorating ? '布置窗边' : '我的星球'}}</view>
-    <view class="sub">{{decorating ? '点一下，星球就会变。' : '记下今天，养大你的星球。'}}</view>
   </view>
   <view class="frame">
-    <view class="bar"><text class="bar-tag">SAVE_01</text><text>窗边工作室</text><text class="bar-code">LOCAL</text></view>
     <view class="viewport">
       <view class="fallback {{cameraReady ? 'fallback-hidden' : ''}}">星球暂时打不开，你仍然可以记录和回看。</view>
       <canvas id="world" type="2d" class="world" disable-scroll="{{true}}" bindtouchstart="touchStart" catchtouchmove="touchMove" bindtouchend="touchEnd" bindtouchcancel="cancelTouch"></canvas>
-      <view wx:if="{{cameraReady}}" class="scene-caption">{{decorating ? '可以拖动星球' : '拖动星球 · 点物件读原话'}}</view>
     </view>
-    <view wx:if="{{!decorating}}" class="frame-foot"><text>{{feedback || (objects.length ? '东西都留在你放下它们的地方。' : '这里空着，等你记下第一件事。')}}</text><button class="quiet small" bindtap="arrange">布置窗边</button></view>
+    <view class="frame-foot"><button wx:if="{{cameraReady}}" class="quiet small" bindtap="toggleZoom">{{wide ? '拉近' : '看全景'}}</button><text wx:if="{{feedback}}" class="scene-feedback" aria-live="polite">{{feedback}}</text><button wx:if="{{!decorating && !isDemo}}" class="quiet small" bindtap="arrange">布置</button></view>
   </view>
   <view wx:if="{{decorating}}" class="decor-shelf">
     <view class="decor-row"><text class="decor-label">窗边</text><view class="decor-choices">
@@ -30,15 +26,34 @@
   <view wx:else class="actions">
     <button wx:if="{{!isDemo}}" class="primary" bindtap="openWrite" disabled="{{readError}}">＋ 记一笔</button>
     <button wx:else class="primary" bindtap="endDemo">回到我的星球</button>
-    <button class="secondary" bindtap="review">看今天</button>
+    <button wx:if="{{!isDemo}}" class="secondary calendar-entry" bindtap="calendar">日历</button>
   </view>
-  <view wx:if="{{carry && !decorating}}" class="carry">
+  <view wx:if="{{!decorating && !isDemo && pendingEvent}}" class="continuation">
+    <button class="object-row" bindtap="showPending"><text>选事件卡</text><text class="row-meta">›</text></button>
+  </view>
+  <view wx:if="{{!decorating && !isDemo && openStep && !eventResult}}" class="continuation">
+    <button class="object-row" bindtap="showSavedStep"><text class="next-title">下一步</text><text class="next-preview">{{openStep.text}}</text><text class="row-meta">›</text></button>
+  </view>
+  <view wx:if="{{!decorating && eventResult}}" class="event-result">
+    <view class="split"><text class="section-title">{{eventResult.title}}</text><button class="quiet small" bindtap="closeEventResult">关闭</button></view>
+    <view wx:if="{{eventResult.done}}" class="sub">{{eventResult.complete}}</view>
+    <block wx:elif="{{stepSaved && !stepsOpen}}">
+      <view class="sub">{{eventResult.nextStep}}</view>
+      <view class="event-buttons"><button class="primary" bindtap="completeEventStep">{{eventResult.doneLabel}}</button><button class="quiet" bindtap="editEventStep">修改</button></view>
+    </block>
+    <block wx:else>
+      <view wx:if="{{!stepsOpen}}" class="sub">{{stepDraft}}</view>
+      <input wx:else class="field" data-field="event-step" value="{{stepDraft}}" maxlength="160" placeholder="想做什么？" bindinput="typeEventStep" confirm-type="done" bindconfirm="saveEventStep" />
+      <view class="event-buttons"><button class="primary" bindtap="saveEventStep" disabled="{{!stepDraft}}">留作下一步</button><button wx:if="{{!stepsOpen}}" class="quiet" bindtap="editEventStep">修改</button></view>
+    </block>
+    <view wx:if="{{status}}" class="status">{{status}}</view>
+  </view>
+  <view wx:if="{{carry && !decorating && !openStep && !eventResult}}" class="carry">
     <view class="eyebrow">上次留下的纸条</view><view class="carry-text">{{carry.text}}</view>
     <view class="split"><button class="quiet" bindtap="continue">接着记</button><button class="quiet muted" bindtap="finishCarry">收好纸条</button></view>
   </view>
   <view wx:if="{{!decorating}}" class="below">
-    <view class="split"><text class="section-title">星球上的物件</text><button class="quiet small" bindtap="history">查看全部记录</button></view>
-    <view wx:if="{{!objects.length}}" class="sub empty-list">存下第一句，这里就会多一样东西。</view>
+    <view wx:if="{{objects.length}}" class="section-title">物件</view>
     <button wx:for="{{objects}}" wx:key="id" data-id="{{item.id}}" class="object-row" bindtap="oClick"><view class="object-label"><view class="object-tag tag-{{item.kind}}"></view><text>{{item.name}}</text></view><text class="row-meta">{{item.logs.length}} 条原话 ›</text></button>
   </view>
 </view>
@@ -46,10 +61,10 @@
 <view wx:else class="planet-app panel-page" style="padding-top: {{top}}px">
   <view class="masthead"><view class="wordmark"><text>SAVE POINT</text></view><button class="quiet small gear" bindtap="close">返回星球</button></view>
   <view class="sheet">
-    <view class="bar panel-bar"><text class="bar-tag">●</text><text>{{panel === 'write' ? '新建存档' : '星球档案'}}</text><text class="bar-code">LOCAL</text></view>
     <view class="sheet-body">
     <view class="sheet-head">
       <view wx:if="{{panel === 'write'}}">{{editing ? '编辑记录' : '记一笔'}}</view>
+      <view wx:elif="{{panel === 'event'}}">选一张事件卡</view>
       <view wx:elif="{{panel === 'today'}}">看今天</view>
       <view wx:elif="{{panel === 'object'}}">{{active.name}}</view>
       <view wx:elif="{{panel === 'all'}}">全部记录</view>
@@ -77,6 +92,15 @@
         <view wx:if="{{did}}" class="soft-line"><button class="chip {{milestone ? 'selected' : ''}}" bindtap="milestone">{{milestone ? '✓ 完成了一个阶段' : '这一步完成了一个阶段'}}</button></view>
       </view>
 
+    </view>
+
+    <view wx:elif="{{panel === 'event'}}">
+      <view class="event-deck">
+        <button wx:for="{{eventCards}}" wx:key="id" class="event-card event-{{item.id}}" data-id="{{item.id}}" bindtap="chooseEvent">
+          <text class="event-glyph">{{item.glyph}}</text><text class="event-title">{{item.title}}</text><text class="event-scene">{{item.detail}}</text><text class="event-suggest">{{item.suggest}}</text>
+        </button>
+      </view>
+      <button class="quiet later" bindtap="close">稍后再选</button>
     </view>
 
     <view wx:elif="{{panel === 'today'}}">

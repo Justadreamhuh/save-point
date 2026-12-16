@@ -46,6 +46,10 @@ function compile(nodes){
   }).join('\n')
 }
 const compiled=compile(parse(src))
+const calendarTemplate=planet?compile(parse(read('pages/calendar/index.wxml'))):''
+const calendarCss=planet?read('pages/calendar/index.wxss').replace(/(-?\d*\.?\d+)rpx/g,(_,x)=>'calc('+x+' * var(--u))').replace(/\bpage\s*\{/g,'body {'):''
+const calendarBoot=planet?read('pages/calendar/index.js').replace("require('../../lib/world')","World").replace("require('../../lib/storage')","Store").replace("require('./model')","CalendarModel"):''
+
 const boot=read(page+'.js').replace("require('../../lib/journal')","Journal").replace("require('../../lib/storage')","Store").replace("require('../../lib/world')","World").replace("require('../../lib/planet')","Planet")
 const journal=read('lib/journal.js')
 const storage=read('lib/storage.js').replace("require('./journal')","Journal")
@@ -56,7 +60,11 @@ const source=[
   'const Store=(()=>{const module={};'+storage+'\nreturn module.exports})();',
   ...(planet?[
     'const World=(()=>{const module={};'+read('lib/world.js').replace("require('./journal')","Journal")+'\nreturn module.exports})();',
-    'const Planet=(()=>{const module={};'+read('lib/planet.js')+'\nreturn module.exports})();'
+    'const Planet=(()=>{const module={};'+read('lib/planet.js')+'\nreturn module.exports})();',
+    'const CalendarModel=(()=>{const module={};'+read('pages/calendar/model.js')+'\nreturn module.exports})();',
+    'function calendarTemplate(data,element,append){with(data){'+calendarTemplate+'}}',
+    'const calendarFactory=Page=>{'+calendarBoot+'};',
+    'const calendarCss='+JSON.stringify(calendarCss)+';'
   ]:[]),
   'function template(data,element,append){with(data){'+compiled+'}}',
   fs.readFileSync(path.join(__dirname,planet?'web-planet.js':'web.js'),'utf8'),boot

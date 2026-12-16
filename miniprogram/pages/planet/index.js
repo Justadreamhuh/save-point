@@ -5,18 +5,21 @@ const legacy=require('../../lib/storage')
 const weather=[{id:'sun',title:'晴'},{id:'cloud',title:'阴'},{id:'rain',title:'雨'}]
 const kinds=Object.keys(M.names).map(id=>({id,title:M.names[id]}))
 const titles={light:'窗台亮了',record:'多了一张唱片',carry:'已经夹好纸条',path:'草坡小路接通了'}
+const homeView=[.04,.12]
+const bounded=(x,a,b)=>Math.max(a,Math.min(b,x))
+const gap=(a,b)=>Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)
 function id(e){return e.currentTarget.dataset.id}
 function summary(e,o){return e.flag==='milestone'?'「'+o.name+'」到了一个新阶段':e.flag==='done'&&o.kind==='score'?'琴谱翻开了':e.flag==='done'?'「'+o.name+'」变了一个样子':o.logs.length===1?'多了'+(o.kind==='score'?'一本':'一件')+'「'+o.name+'」':'「'+o.name+'」多了一条记录'}
 Page({
   data:{top:32,panel:'',decorating:false,text:'',status:'',feedback:'',active:null,draftStatus:'',target:'',targetName:'',kind:'stone',picking:false,did:false,milestone:false,
     objects:[],all:[],today:[],carry:null,routes:[],choice:null,choiceText:'',reviewAll:false,proof:'',headline:'',weather,weatherNow:'sun',kinds,props:[{id:'lamp',title:'台灯'},{id:'radio',title:'收音机'}],prop:'lamp',
-    cameraReady:false,editing:'',isDemo:false,readError:false,stamp:'',nameDraft:'',moveId:'',reducing:false,choiceLogs:[]},
+    cameraReady:false,wide:false,pendingEvent:'',eventDate:'',eventCards:[],eventResult:null,stepsOpen:false,stepDraft:'',stepSaved:false,editing:'',isDemo:false,readError:false,stamp:'',nameDraft:'',moveId:'',reducing:false,choiceLogs:[]},
   onLoad(){
     let top=32
     try{const menu=wx.getMenuButtonBoundingClientRect();if(menu.top>0)top=menu.top+menu.height+10}catch(_){}
     this.setData({top})
     try{this.book=M.open(wx,legacy)}catch(_){this.book=M.empty();this.setData({readError:true,feedback:'读不到原存档，已暂停写入。'})}
-    this.view=this.book.view.slice()
+    this.view=homeView.slice();this.zoom=0
     try{
       const reduce=wx.getStorageSync('sp.world.reduce')
       this.setData({reducing:reduce===''?!!(wx.getAppBaseInfo&&wx.getAppBaseInfo().reduceMotionEnabled):reduce===true})
@@ -58,17 +61,20 @@ Page({
   },
   onPageScroll({scrollTop}){this.scroll=scrollTop},
   onShow(){if(this.book){this.update();if(this.data.panel==='today')this.review()}},
-  onHide(){if(this.spin){clearTimeout(this.spin);this.spin=null;this.paint()}},
-  onUnload(){clearTimeout(this.spin)},
+  onHide(){clearTimeout(this.spin);this.spin=null;clearTimeout(this.effectTimer);this.effectTimer=null;this.flash=null},
+  onUnload(){clearTimeout(this.spin);clearTimeout(this.effectTimer)},
   current(){return this.sample||(this.decorDraft?{...this.book,...this.decorDraft}:this.book)},
   update(){
     const w=this.current(), objects=M.state(w), now=new Date(), key=J.dateKey(now)
     this.objects=objects
+    const next=M.nextEvent(w)
+    this.drawObjects=M.state({...w,entries:w.entries.filter(e=>!(w.eventDays?.[e.date]?.proof===e.id&&!w.eventDays[e.date].pick))}).filter(o=>o.logs.length)
+    const step=next.step&&w.eventDays[next.step]
     const byId=new Map(objects.map(o=>[o.id,o.name]))
-    this.setData({objects,all:w.entries.map(e=>({...e,objectName:byId.get(e.object)||''})),carry:this.sample?null:M.carry(w,key),weatherNow:w.weather,prop:w.prop,stamp:key.replace(/-/g,'.'),isDemo:!!this.sample})
+    this.setData({objects,all:w.entries.map(e=>({...e,objectName:byId.get(e.object)||''})),carry:this.sample?null:M.carry(w,key),weatherNow:w.weather,prop:w.prop,stamp:key.replace(/-/g,'.'),isDemo:!!this.sample,pendingEvent:this.sample?'':next.pending||'',openStep:this.sample||!step?null:{day:next.step,text:step.nextStep}})
     this.paint()
   },
-  paint(){if(this.ctx){try{this.dots=G.frame(this.ctx,this.current(),this.view,this.objects||[],this.flash)}catch(_){this.ctx=null;this.setData({cameraReady:false})}}},
+  paint(){if(this.ctx){try{this.dots=G.frame(this.ctx,this.current(),this.view,this.drawObjects||[],this.flash,null,this.zoom??0)}catch(_){this.ctx=null;this.setData({cameraReady:false})}}},
   commit(next,fail='保存失败，原来的存档还在。'){
     if(this.data.readError||this.sample){this.setData({status:'目前不能写入。'});return false}
     try{this.book=M.write(wx,next)}catch(err){this.setData({status:err.message==='LIMIT'?'本地容量快满了。请先备份，腾出存档空间后再试。':fail});return false}
@@ -108,15 +114,18 @@ Page({
     this.busy=true;this.setData({status:'正在保存…'})
     try{
       const already=new Set(this.book.entries.map(e=>e.id))
-      const w=d.editing?M.edit(this.book,d.editing,{text:d.text}):M.add({...this.book,view:this.view},{text:d.text,object:d.target,name:d.nameDraft.trim(),kind:d.kind,flag:d.milestone?'milestone':d.did?'done':'note'})
+      let w=d.editing?M.edit(this.book,d.editing,{text:d.text}):M.add({...this.book,view:this.view},{text:d.text,object:d.target,name:d.nameDraft.trim(),kind:d.kind,flag:d.milestone?'milestone':d.did?'done':'note'})
+      const saved=d.editing?w.entries.find(x=>x.id===d.editing):w.entries.find(x=>!already.has(x.id))
+      if(!d.editing)w=M.offerDay(w,saved)
       if(!this.commit(w,'保存失败，文字还在。'))return
-      const saved=d.editing?this.book.entries.find(x=>x.id===d.editing):this.book.entries.find(x=>!already.has(x.id))
+      const pending=!d.editing&&!this.book.eventDays[saved.date]?.pick
       const o=this.objects.find(x=>x.id===saved.object)
       if(!d.editing){try{wx.setStorageSync(M.DRAFT,{text:'',target:''});}catch(_){}}
       const suspended=this.suspendedDraft;this.suspendedDraft=null
-      this.panelTo({panel:'',text:suspended?.text||'',target:suspended?.target||'',targetName:suspended?.targetName||'',status:'',editing:'',draftStatus:suspended?.draftStatus||'',
-        feedback:d.editing?'已更新原话':'已保存 · '+summary(saved,o)})
-      if(!d.editing)this.reveal(o.id)
+      this.panelTo({panel:pending?'event':'',text:suspended?.text||'',target:suspended?.target||'',targetName:suspended?.targetName||'',status:'',editing:'',draftStatus:suspended?.draftStatus||'',
+        ...(pending?{eventDate:saved.date,eventCards:M.cardsFor(this.book,saved.date)}:{}),
+        feedback:d.editing?'已更新':'已保存'})
+      if(!pending&&!d.editing)this.reveal(o.id)
     }catch(_){this.setData({status:'保存失败，文字还在。'})}finally{this.busy=false}
   },
   close(){
@@ -142,21 +151,54 @@ Page({
       if(t<1)this.spin=setTimeout(tick,32);else finish()
     };tick()
   },
+  setZoom(value){
+    this.zoom=bounded(value,0,1)
+    const wide=this.zoom>=.55
+    if(wide!==this.data.wide)this.setData({wide})
+    this.paint()
+  },
+  toggleZoom(){
+    if(this.data.panel)return
+    const current=this.zoom||0,to=current>=.55?0:1,start=Date.now()
+    clearTimeout(this.spin);this.spin=null
+    if(this.data.reducing){this.setZoom(to);return}
+    const frame=()=>{
+      const n=Math.min(1,(Date.now()-start)/260)
+      this.setZoom(current+(to-current)*(1-(1-n)**3))
+      if(n<1)this.spin=setTimeout(frame,30);else this.spin=null
+    }
+    frame()
+  },
   touchStart(e){
     if(this.data.panel||!e.touches.length)return
     clearTimeout(this.spin);this.spin=null
-    const t=e.touches[0];this.drag={x:t.clientX,y:t.clientY,moved:false}
+    const t=e.touches[0]
+    this.drag={x:t.clientX,y:t.clientY,moved:e.touches.length>1||!!this.drag?.moved,
+      gap:e.touches.length>1?gap(t,e.touches[1]):0,zoom:this.zoom||0,mode:''}
   },
   touchMove(e){
     if(!this.drag||!e.touches.length)return
-    const t=e.touches[0], dx=t.clientX-this.drag.x,dy=t.clientY-this.drag.y
-    if(!this.drag.moved&&Math.hypot(dx,dy)<5)return
-    this.drag={x:t.clientX,y:t.clientY,moved:true}
-    this.view=[(this.view[0]+dx*.012)%(2*Math.PI),Math.max(-1.28,Math.min(1.28,this.view[1]+dy*.012))]
-    this.flash=null;this.paint()
+    const t=e.touches[0],d=this.drag
+    if(e.touches.length>1){
+      const distance=gap(t,e.touches[1])
+      if(!d.gap){d.gap=distance;d.zoom=this.zoom||0}
+      d.moved=true;d.mode='pinch';d.x=t.clientX;d.y=t.clientY
+      const width=this.rect?.width||320
+      this.setZoom(d.zoom+(d.gap-distance)/Math.max(85,width*.33));return
+    }
+    if(d.mode==='pinch')return
+    const dx=t.clientX-d.x,dy=t.clientY-d.y
+    if(!d.moved&&Math.hypot(dx,dy)<5)return
+    if(!d.mode)d.mode=Math.abs(dy)>Math.abs(dx)*1.22?'zoom':'turn'
+    d.moved=true;d.x=t.clientX;d.y=t.clientY
+    if(d.mode==='zoom'){this.setZoom((this.zoom||0)+dy/125);return}
+    this.view=[(this.view[0]+dx*.012)%(2*Math.PI),bounded(this.view[1]+dy*.008,-1.1,1.1)]
+    if(!this.effectTimer)this.flash=null
+    this.paint()
   },
   touchEnd(e){
     if(!this.drag)return
+    if(e.touches?.length)return
     const moved=this.drag.moved;this.drag=null
     if(moved){if(!this.sample&&!this.data.readError&&!this.decorDraft)try{this.book=M.write(wx,{...this.book,view:this.view})}catch(_){};return}
     const t=e.changedTouches[0], r=this.rect
@@ -164,12 +206,66 @@ Page({
     const x=(t.clientX-r.left)*G.W/r.width,y=(t.clientY-r.top+(this.scroll||0)-(this.rectScroll||0))*G.H/r.height
     const dot=[...(this.dots||[])].reverse().filter(p=>Math.hypot(p.x-x,p.y-y)<Math.max(this.minTap||26,p.r)).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0]
     if(this.decorDraft)return
-    if(dot?.id==='prop')this.arrange()
-    else if(dot?.id==='light'||dot?.id==='path')this.panelTo({panel:'choiceObject',headline:dot.id==='light'?'窗灯':'草坡小路',choiceLogs:[],choiceText:'这里的变化来自你亲手确认的进展。'})
+    if(dot?.id?.startsWith('event-')){
+      const pick=dot.id.slice(6), day=Object.keys(this.book.eventDays).sort().reverse().find(k=>this.book.eventDays[k].pick===pick)
+      if(day)this.calendar(day)
+    }else if(dot?.id==='prop')this.arrange()
+    else if(dot?.id==='light'||dot?.id==='path')this.panelTo({panel:'choiceObject',headline:dot.id==='light'?'窗灯':'草坡小路',choiceLogs:[],choiceText:''})
     else if(dot?.id?.endsWith('-choice'))this.openChoiceObject(dot.id.slice(0,-7))
     else if(dot)this.showObject(dot.id)
   },
   cancelTouch(){this.drag=null},
+  calendar(day){if(!this.sample)wx.navigateTo({url:'/pages/calendar/index'+(typeof day==='string'?'?date='+day:'')})},
+  showPending(){if(this.data.pendingEvent)this.showEvent(this.data.pendingEvent)},
+  showEvent(day){
+    if(this.sample||this.data.readError||this.book.eventDays?.[day]?.pick)return
+    this.panelTo({panel:'event',eventDate:day,eventCards:M.cardsFor(this.book,day),status:''})
+  },
+  chooseEvent(e){
+    const day=this.data.eventDate,pick=id(e),card=this.data.eventCards.find(c=>c.id===pick)
+    if(!card||this.busy)return
+    this.busy=true
+    try{
+      if(!this.commit(M.pickDay(this.book,day,pick)))return
+      this.view=homeView.slice();this.setZoom(0)
+      this.panelTo({panel:'',eventResult:{...card,day,nextStep:'',done:false},stepDraft:card.suggest,stepsOpen:false,stepSaved:false,status:'',feedback:card.reward})
+      this.playEffect(pick)
+    }catch(_){this.setData({status:'选择未保存。'})}finally{this.busy=false}
+  },
+  playEffect(pick){
+    clearTimeout(this.effectTimer)
+    if(this.data.reducing){this.flash=null;this.paint();return}
+    const started=Date.now(),frame=()=>{
+      const progress=Math.min(1,(Date.now()-started)/1250)
+      this.flash=progress<1?{id:pick,progress}:null
+      this.paint()
+      this.effectTimer=progress<1?setTimeout(frame,34):null
+    }
+    frame()
+  },
+  showSavedStep(){
+    const day=this.data.openStep?.day, slot=day&&this.book.eventDays[day]
+    if(!slot?.pick)return
+    const card=M.eventCards.find(c=>c.id===slot.pick)
+    this.setData({eventResult:{...card,day,nextStep:slot.nextStep,done:slot.done},stepDraft:slot.nextStep,stepsOpen:false,stepSaved:true,status:''})
+  },
+  editEventStep(){this.setData({stepsOpen:true,status:''})},
+  typeEventStep(e){this.setData({stepDraft:e.detail.value})},
+  saveEventStep(){
+    const r=this.data.eventResult,v=this.data.stepDraft.trim()
+    if(!r||!v)return
+    try{if(this.commit(M.saveStep(this.book,r.day,v)))this.setData({eventResult:{...r,nextStep:v},stepsOpen:false,stepSaved:true,status:''})}catch(_){this.setData({status:'下一步未保存。'})}
+  },
+  completeEventStep(){
+    const r=this.data.eventResult
+    if(!r?.nextStep||r.done)return
+    try{if(this.commit(M.finishStep(this.book,r.day))){
+      this.view=homeView.slice();this.setZoom(0)
+      this.setData({eventResult:{...r,done:true},stepsOpen:false,feedback:r.complete,status:''})
+      this.playEffect(r.id)
+    }}catch(_){this.setData({status:'未能保存完成状态。'})}
+  },
+  closeEventResult(){this.setData({eventResult:null,stepsOpen:false,status:''})},
   oClick(e){this.showObject(id(e))},
   showObject(object){
     const o=this.objects.find(x=>x.id===object)
@@ -239,7 +335,7 @@ Page({
     this.decorView=this.view.slice()
     this.decorDraft={prop:this.book.prop,weather:this.book.weather}
     const [,b]=G.position('prop')
-    this.view=[-b,.12]
+    this.view=[-b,.12];this.setZoom(0)
     this.setData({decorating:true,status:'',prop:this.book.prop,weatherNow:this.book.weather},()=>{
       // The planet stays mounted. Re-measure after the header compacts for phone layouts.
       if(wx.pageScrollTo)wx.pageScrollTo({scrollTop:0,duration:0})
@@ -292,10 +388,10 @@ Page({
       wx.getFileSystemManager().readFile({filePath:f.path,encoding:'utf8',success:({data})=>{
         let raw,result
         try{raw=JSON.parse(data);result=M.restore(this.book,raw)}catch(_){fail();return}
-        if(!result.count){this.setData({status:'没有需要加入的新记录。'});return}
-        wx.showModal({title:'加入 '+result.count+' 条存档？',content:'保留本机记录；不会覆盖同一条原话。',confirmText:'导入',success:r=>{
+        if(!result.count&&!result.eventCount){this.setData({status:'没有需要加入的新记录。'});return}
+        wx.showModal({title:'导入 '+result.count+' 条记录、'+result.eventCount+' 个选择？',content:'保留本机记录；不会覆盖同一条原话。',confirmText:'导入',success:r=>{
           if(!r.confirm)return
-          try{const merged=M.restore(this.book,raw);if(this.commit(merged.book)){this.view=this.book.view.slice();this.paint();this.setData({status:'已导入 '+merged.count+' 条存档。'})}}catch(_){fail()}
+          try{const merged=M.restore(this.book,raw);if(this.commit(merged.book)){this.view=this.book.view.slice();this.paint();this.setData({status:'已导入。'})}}catch(_){fail()}
         }})
       },fail})
     }})

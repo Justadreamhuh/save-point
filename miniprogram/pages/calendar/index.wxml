@@ -1,0 +1,44 @@
+<view class="calendar">
+  <view wx:if="{{failed}}" class="empty">
+    <text>暂时读不到存档。请保留本机数据。</text>
+    <button class="retry" bindtap="refresh">重新读取</button>
+  </view>
+  <block wx:else>
+    <view class="tools">
+      <picker mode="date" fields="month" value="{{month}}" start="1900-01" end="{{today}}" bindchange="pickMonth">
+        <view class="month" aria-role="button" aria-label="选择年月">{{monthLabel}}<view class="caret"></view></view>
+      </picker>
+      <view class="actions">
+        <button class="nav" data-delta="-1" bindtap="pageMonth" disabled="{{!canPrev}}" aria-label="上个月"><view class="prev"></view></button>
+        <button class="nav now" bindtap="today">今天</button>
+        <button class="nav" data-delta="1" bindtap="pageMonth" disabled="{{!canNext}}" aria-label="下个月"><view class="next"></view></button>
+      </view>
+    </view>
+    <view class="grid">
+      <view wx:for="{{weekdays}}" wx:key="*this" class="weekday">{{item}}</view>
+      <block wx:for="{{cells}}" wx:key="id">
+        <button wx:if="{{item.n}}" class="cell" bindtap="choose" data-date="{{item.id}}" aria-label="{{item.label}}">
+          <view class="number {{item.today ? 'current' : ''}} {{item.selected ? 'selected' : ''}}">{{item.n}}</view>
+          <view wx:if="{{item.active}}" class="dot"></view>
+        </button>
+        <view wx:else class="cell"></view>
+      </block>
+    </view>
+    <view class="summary"><text>{{heading}}</text><text class="count" wx:if="{{count}}">{{count}} 条记录</text></view>
+    <view wx:if="{{card}}" class="card">
+      <view wx:if="{{card.label}}" class="row"><text class="muted">事件卡</text><text class="choice">{{card.label}}</text></view>
+      <view wx:if="{{card.step}}" class="row step">
+        <text class="muted">{{card.done ? '已完成' : '下一步'}}</text><text class="value {{card.done ? 'finished' : ''}}">{{card.step}}</text>
+      </view>
+    </view>
+    <view wx:for="{{notes}}" wx:key="id" class="entry">
+      <view class="meta"><text>{{item.time}}</text><text wx:if="{{item.objectName}}" class="object">{{item.objectName}}</text></view>
+      <text selectable="true" class="copy">{{item.text}}</text>
+      <text wx:if="{{item.legacy}}" class="past">{{item.legacy}}</text>
+      <view wx:if="{{item.step}}" class="row step">
+        <text class="muted">{{item.done ? '已完成' : '下一步'}}</text><text class="value {{item.done ? 'finished' : ''}}">{{item.step}}</text>
+      </view>
+    </view>
+    <view wx:if="{{!count && !card}}" class="empty">{{selected > today ? '这一天还没到。' : '这一天没有记录。'}}</view>
+  </block>
+</view>

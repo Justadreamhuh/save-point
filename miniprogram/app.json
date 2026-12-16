@@ -1,6 +1,7 @@
 {
   "pages": [
     "pages/planet/index",
+    "pages/calendar/index",
     "pages/studio/index"
   ],
   "window": {
