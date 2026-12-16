@@ -145,3 +145,23 @@ page{background:#f7f7f2;color:#25332e}
 .harbor-note .object-row{min-height:67rpx;color:#435e51}
 .harbor-note .collect-link{justify-content:flex-start;padding-left:0;min-height:54rpx}
 .visit-title,.gift-kept{font-size:25rpx;color:#395c4c;font-weight:650;margin:6rpx 0}
+.header-icons{display:flex;align-items:center;gap:2rpx}
+.icon-button{height:70rpx;min-height:44px;min-width:44px;padding:0 10rpx;border-radius:12rpx}
+.control-icon{width:37rpx;height:37rpx;flex-shrink:0}
+.place-list .place-button{display:flex;gap:5rpx;flex:1;align-items:center;align-self:stretch;min-height:69rpx;font-size:23rpx;padding:0 3rpx;color:#42644f}
+.place-button .control-icon{width:32rpx;height:32rpx}
+.place-button.place-selected{background:#e5ecde}
+.writer-cue{min-height:51rpx;display:flex;align-items:center;justify-content:flex-start;gap:10rpx;font-size:25rpx;font-weight:500;color:#4e6558;text-align:left;margin:1rpx 3rpx 7rpx}
+.writer-cue text,.story-row text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cue-icon{height:29rpx;width:29rpx;flex-shrink:0}
+.home-actions .calendar-entry .control-icon{width:38rpx;height:38rpx}
+.story-row{display:flex;align-items:center;gap:10rpx;min-width:0}
+.music-settings{margin:4rpx 0 18rpx;border-top:1px solid #e0e8dd}
+.music-head{padding-top:4rpx}
+.track{padding:10rpx 6rpx}
+.track-name,.track-artist{display:block}
+.track-name{font-size:28rpx}
+.track-artist{font-size:23rpx;color:#52675b;margin-top:4rpx}
+.track-check{color:#376f51;font-size:32rpx}
+.progress-row{min-height:67rpx;padding-left:2rpx;color:#466251}
+.privacy-line{padding:5rpx 0 0;font-size:23rpx;color:#5d7062}

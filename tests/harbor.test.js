@@ -20,7 +20,7 @@ test('the default near camera draws the accepted harbor, never the orbit',()=>{
 })
 test('all local bitmap layers exist, and selected event art returns before completion after reopening',()=>{
  for(const name of Object.values(A.files)){
-   const buffer=fs.readFileSync(path.join(__dirname,'../miniprogram/assets/harbor',name))
+   const buffer=fs.readFileSync(path.join(__dirname,'../miniprogram',name.startsWith('/')?name.slice(1):'assets/harbor/'+name))
    assert.equal(buffer.readUInt32BE(0),0x89504e47)
  }
  const log=[],img={base:{id:'base'},advance:{id:'sign'},advanceChain:{id:'trail'}}

@@ -1,14 +1,20 @@
 <view wx:if="{{!panel}}" class="planet-app {{decorating ? 'decorating' : ''}}" style="padding-top: {{top}}px">
   <view class="masthead">
     <view class="wordmark"><image src="/assets/bunny.png" class="mark" mode="aspectFit" /><text>SAVE POINT</text></view>
-    <button wx:if="{{decorating}}" class="quiet small gear" bindtap="cancelDecor">取消布置</button><button wx:else class="quiet small gear" bindtap="menu" aria-label="设置">设置</button>
+    <button wx:if="{{decorating}}" class="quiet small gear" bindtap="cancelDecor">取消布置</button>
+    <view wx:else class="header-icons">
+      <button class="icon-button" bindtap="toggleMusic" aria-label="{{musicState && musicState.playing ? '关闭音乐' : '播放音乐'}}">
+        <image src="/assets/icons/{{musicState && musicState.playing ? 'music' : 'mute'}}.png" class="control-icon" mode="aspectFit" />
+      </button>
+      <button class="icon-button" bindtap="menu" aria-label="设置"><image src="/assets/icons/gear.png" class="control-icon" mode="aspectFit" /></button>
+    </view>
   </view>
   <view wx:if="{{decorating}}" class="intro"><view class="hero-title">布置窗边</view></view>
   <view class="frame">
     <view class="viewport">
       <image class="harbor-poster {{cameraReady ? 'fallback-hidden' : ''}}" src="/assets/harbor/harbor-base.png" mode="aspectFill" aria-label="晚风港" />
       <text class="harbor-title {{cameraReady ? 'fallback-hidden' : ''}}">晚风港</text>
-      <canvas id="world" type="2d" class="world {{cameraReady ? 'world-ready' : 'world-loading'}}" aria-label="{{wide ? '星球全景' : '晚风港近景'}}" disable-scroll="{{true}}" bindtouchstart="touchStart" catchtouchmove="touchMove" bindtouchend="touchEnd" bindtouchcancel="cancelTouch"></canvas>
+      <canvas id="world" type="2d" class="world {{cameraReady ? 'world-ready' : 'world-loading'}}" aria-label="{{wide ? '星球全景' : (activePlace ? activePlace.title : '晚风港近景')}}" disable-scroll="{{true}}" bindtouchstart="touchStart" catchtouchmove="touchMove" bindtouchend="touchEnd" bindtouchcancel="cancelTouch"></canvas>
     </view>
     <view class="frame-foot camera-bar">
       <text class="lens-label">近景</text>
@@ -16,8 +22,12 @@
       <text class="lens-label">全景</text>
       <button wx:if="{{!decorating && !isDemo}}" class="quiet small arrange-link" bindtap="arrange">布置</button>
     </view>
-    <view wx:if="{{wide && !decorating}}" class="place-list">
-      <button wx:for="{{places}}" wx:key="id" class="quiet small" data-id="{{item.id}}" bindtap="visitPlace">{{item.title}}</button>
+    <view wx:if="{{!decorating && !isDemo}}" class="place-list" aria-label="地图">
+      <button class="place-button {{!district && !wide ? 'place-selected' : ''}}" bindtap="homePlace" aria-label="晚风港"><image class="control-icon" src="/assets/icons/home.png" mode="aspectFit" /></button>
+      <button wx:for="{{places}}" wx:key="id" class="place-button {{district === item.id && !wide ? 'place-selected' : ''}}" data-id="{{item.id}}" bindtap="visitPlace" aria-label="{{item.title}}">
+        <image class="control-icon" src="/assets/icons/{{item.id}}.png" mode="aspectFit" />
+        <text wx:if="{{wide || district}}">{{item.title}}</text>
+      </button>
     </view>
   </view>
   <view wx:if="{{decorating}}" class="decor-shelf">
@@ -32,11 +42,13 @@
   </view>
   <view wx:elif="{{isDemo}}" class="actions"><button class="primary" bindtap="endDemo">回到我的星球</button></view>
   <view wx:else class="home-write" id="home-write">
-    <textarea class="editor home-editor" data-field="entry" aria-label="记一笔" value="{{text}}" focus="{{homeFocus}}" maxlength="1200" placeholder="今天想留下什么？" bindinput="type" bindblur="blurHome" confirm-type="done" cursor-spacing="20"></textarea>
+    <button wx:if="{{openStep && !eventResult}}" class="writer-cue" bindtap="showSavedStep" aria-label="接着上次"><image class="cue-icon" src="/assets/icons/next.png" mode="aspectFit" /><text>{{openStep.text}}</text></button>
+    <view wx:else class="writer-cue"><image class="cue-icon" src="/assets/icons/spark.png" mode="aspectFit" /><text>{{prompt}}</text></view>
+    <textarea class="editor home-editor" data-field="entry" aria-label="记一笔" value="{{text}}" focus="{{homeFocus}}" maxlength="1200" placeholder="记一笔…" bindinput="type" bindblur="blurHome" confirm-type="done" cursor-spacing="20"></textarea>
     <view wx:if="{{(status && !eventResult) || targetName || (feedback && !text && !eventResult && !inlineCards)}}" class="home-note" aria-live="polite">{{status || (targetName ? ('放进「' + targetName + '」') : feedback)}}</view>
     <view class="actions home-actions">
       <button class="primary" bindtap="save" disabled="{{!text || readError}}">保存</button>
-      <button class="secondary calendar-entry" bindtap="calendar">日历</button>
+      <button class="secondary calendar-entry" bindtap="calendar" aria-label="日历"><image class="control-icon" src="/assets/icons/calendar.png" mode="aspectFit" /></button>
     </view>
     <view wx:if="{{text}}" class="write-tools">
       <button class="quiet small" bindtap="togglePick">{{targetName ? '换个物件' : '放到物件里'}}</button>
@@ -63,9 +75,6 @@
   <view wx:if="{{!decorating && !isDemo && pendingEvent && !inlineCards}}" class="continuation">
     <button class="object-row" bindtap="showPending"><text>选事件卡</text><text class="row-meta">›</text></button>
   </view>
-  <view wx:if="{{!decorating && !isDemo && openStep && !eventResult}}" class="continuation">
-    <button class="object-row" bindtap="showSavedStep"><text class="next-title">下一步</text><text class="next-preview">{{openStep.text}}</text><text class="row-meta">›</text></button>
-  </view>
   <view wx:if="{{!decorating && eventResult}}" class="event-result" id="event-result">
     <view class="split"><text class="section-title">{{eventResult.title}}</text><button class="quiet small" bindtap="closeEventResult">关闭</button></view>
     <view wx:if="{{eventResult.done}}" class="sub">{{eventResult.complete}}</view>
@@ -86,10 +95,10 @@
   </view>
   <view wx:if="{{!decorating && !isDemo && (todayVisit || activePlace)}}" class="harbor-note">
     <button wx:if="{{todayVisit && !visitOpen && !activePlace}}" class="object-row" bindtap="openVisit">
-      <text>今天在{{todayVisit.location}}</text><text class="row-meta">›</text>
+      <view class="story-row"><image class="cue-icon" src="/assets/icons/{{todayVisit.locationId}}.png" mode="aspectFit" /><text>{{todayVisit.title}}</text></view><text class="row-meta">›</text>
     </button>
     <view wx:if="{{activePlace || visitOpen}}" class="harbor-note-body">
-      <view class="split"><text class="section-title">{{activePlace ? activePlace.title : todayVisit.title}}</text><button class="quiet small" bindtap="closeVisit">关闭</button></view>
+      <view class="split"><text class="section-title">{{activePlace ? activePlace.title : todayVisit.title}}</text><button class="icon-button" bindtap="closeVisit" aria-label="关闭"><image class="control-icon" src="/assets/icons/close.png" mode="aspectFit" /></button></view>
       <view wx:if="{{activePlace}}" class="sub">{{activePlace.detail}}</view>
       <block wx:if="{{todayVisit && (visitOpen || activePlace.title === todayVisit.location)}}">
         <view wx:if="{{activePlace}}" class="visit-title">{{todayVisit.title}}</view>
@@ -98,9 +107,13 @@
         <view wx:else class="gift-kept">已收下{{todayVisit.gift}}</view>
       </block>
       <button wx:if="{{activePlace && activePlace.id === 'pier'}}" class="quiet small collect-link" bindtap="calendar">看日历</button>
-      <button wx:if="{{activePlace && activePlace.id === 'studio' && openStep}}" class="quiet small collect-link" bindtap="showSavedStep">看上次留下的下一步</button>
+      <button wx:if="{{activePlace && activePlace.id === 'studio' && openStep}}" class="quiet small collect-link" bindtap="showSavedStep">接着上次</button>
+      <button wx:if="{{district === 'orchard'}}" class="quiet small collect-link" bindtap="sitOrchard"><image class="cue-icon" src="/assets/icons/wave.png" mode="aspectFit" />{{quietOrchard ? '结束歇息' : '坐一会儿'}}</button>
     </view>
   </view>
+  <button wx:if="{{!decorating && recentProgress}}" data-id="{{recentProgress.id}}" bindtap="record" class="object-row progress-row" aria-label="最近的真实进展">
+    <view class="story-row"><image class="cue-icon" src="/assets/icons/next.png" mode="aspectFit" /><text>{{recentProgress.text}}</text></view><text class="row-meta">›</text>
+  </button>
   <view wx:if="{{!decorating}}" class="below">
     <view wx:if="{{objects.length}}" class="section-title">物件</view>
     <button wx:for="{{objects}}" wx:key="id" data-id="{{item.id}}" class="object-row" bindtap="oClick"><view class="object-label"><view class="object-tag tag-{{item.kind}}"></view><text>{{item.name}}</text></view><text class="row-meta">{{item.logs.length}} 条原话 ›</text></button>
@@ -108,7 +121,7 @@
 </view>
 
 <view wx:else class="planet-app panel-page" style="padding-top: {{top}}px">
-  <view class="masthead"><view class="wordmark"><text>SAVE POINT</text></view><button class="quiet small gear" bindtap="close">返回星球</button></view>
+  <view class="masthead"><button class="icon-button panel-back" bindtap="close" aria-label="返回星球"><image class="control-icon" src="/assets/icons/back.png" mode="aspectFit" /></button></view>
   <view class="sheet">
     <view class="sheet-body">
     <view class="sheet-head">
@@ -175,7 +188,17 @@
       <button wx:for="{{choiceLogs}}" wx:key="id" class="log" data-id="{{item.id}}" bindtap="record"><text class="date">{{item.date}}</text><text class="log-text">{{item.text}}</text></button>
     </view>
     <view wx:else>
-      <view class="sub">记录默认只留在本机，不会上传。</view>
+      <view class="music-settings">
+        <view class="split music-head">
+          <view class="story-row"><image class="control-icon" src="/assets/icons/music.png" mode="aspectFit" /><text class="section-title">背景音乐</text></view>
+          <button class="quiet small" bindtap="settingMusic">{{musicState && musicState.enabled ? '关闭' : '播放'}}</button>
+        </view>
+        <button wx:for="{{musicTracks}}" wx:key="id" class="object-row track" data-id="{{item.id}}" bindtap="chooseMusic" aria-pressed="{{musicState.enabled && musicState.track === item.id}}">
+          <view><text class="track-name">{{item.title}}</text><text class="track-artist">{{item.artist}}</text></view>
+          <text wx:if="{{musicState.enabled && musicState.track === item.id}}" class="track-check">✓</text>
+        </button>
+      </view>
+      <view class="sub privacy-line">记录只保存在这台设备。</view>
       <button wx:if="{{!isDemo}}" class="object-row" bindtap="demo">看看示例</button>
       <button wx:if="{{isDemo}}" class="object-row" bindtap="endDemo">退出示例</button>
       <button class="object-row" bindtap="reducing">{{reducing ? '减弱动画：开' : '减弱动画：关'}}</button>

@@ -31,7 +31,18 @@ function popup({title,content,editable,placeholderText,confirmText,confirmColor,
   dialog.showModal()
 }
 function loadKey(k){const v=localStorage.getItem(k);return v===null?'':JSON.parse(v)}
+const appShow=new Set(),appHide=new Set()
 const wx={
+  musicPreviewSource:track=>'data:audio/mpeg;base64,'+AudioBytes[track],
+  onAppShow:f=>appShow.add(f),offAppShow:f=>appShow.delete(f),
+  onAppHide:f=>appHide.add(f),offAppHide:f=>appHide.delete(f),
+  createInnerAudioContext:()=>{
+    const node=new Audio()
+    return {set obeyMuteSwitch(v){},set src(v){node.src=v},set loop(v){node.loop=v},set volume(v){node.volume=v},
+      onPlay:fn=>node.addEventListener('playing',fn),
+      onError:fn=>node.addEventListener('error',fn),
+      play:()=>node.play(),stop:()=>{node.pause();node.currentTime=0},destroy:()=>{node.pause();node.removeAttribute('src');node.load()}}
+  },
   getMenuButtonBoundingClientRect:()=>({top:0,height:0}),
   getWindowInfo:()=>({pixelRatio:devicePixelRatio}),
   getAppBaseInfo:()=>({reduceMotionEnabled:matchMedia('(prefers-reduced-motion: reduce)').matches}),
@@ -147,6 +158,6 @@ function Page(page){
   app.onReady()
   app.onShow?.()
   window.addEventListener('resize',()=>app.onReady?.())
-  document.addEventListener('visibilitychange',()=>document.hidden?app.onHide?.():app.onShow?.())
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){appHide.forEach(f=>f());app.onHide?.()}else{appShow.forEach(f=>f());app.onShow?.()}})
   window.addEventListener('pagehide',()=>app.onHide?.())
 }

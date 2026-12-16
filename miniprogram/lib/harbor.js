@@ -10,7 +10,8 @@ const layers={
   play:{name:'studio',point:[326,306],color:'#ffe0a8',primary:[520,546,88,60],chain:[431,541,246,86]}
 }
 const root='/assets/harbor/'
-const files={base:'harbor-base.png',burst:'harbor-burst.png'}
+const files={base:'harbor-base.png',burst:'harbor-burst.png',pier:'/assets/districts/pier.png',orchard:'/assets/districts/orchard.png',studio:'/assets/districts/studio.png'}
+const districts={pier:{title:'码头',xy:[.68,.71],ink:'#f9e5be'},orchard:{title:'果园',xy:[.45,.86],ink:'#355443'},studio:{title:'工作室',xy:[.70,.74],ink:'#f9e5be'}}
 for(const [id,l] of Object.entries(layers)){
   files[id]='crop-harbor-'+l.name+'.png'
   files[id+'Chain']='crop-harbor-'+l.name+'-chain.png'
@@ -24,7 +25,7 @@ function images(canvas,onChange){
     const im=canvas.createImage()
     im.onload=()=>{result[key]=im;onChange(result,key)}
     im.onerror=()=>{if(key==='base')onChange(result,'error')}
-    im.src=root+name
+    im.src=name.startsWith('/')?name:root+name
   }
   return result
 }
@@ -117,7 +118,7 @@ function smallGifts(c,state,placeSpot){
     disk(c,x,y-9,2.8,'#fff2ba')
   }
 }
-function frame(c,state,view,objects,flash,assets={},zoom=0,decorating=false,placeSpot=''){
+function frame(c,state,view,objects,flash,assets={},zoom=0,decorating=false,placeSpot='',district='',quiet=false){
   c.fillStyle='#efdcad';c.fillRect(0,0,W,H)
   const wide=clamp(zoom),blend=zstep(wide)
   const orbit=blend>0?Orbit.frame(c,state,view,objects,flash):[]
@@ -125,6 +126,21 @@ function frame(c,state,view,objects,flash,assets={},zoom=0,decorating=false,plac
   if(!assets.base)return []
   const scale=1-.25*wide,dx=(W-W*scale)*.5,dy=(H-H*scale)*.52,dots=[]
   c.save();c.globalAlpha=1-blend;c.translate(dx,dy);c.scale(scale,scale)
+  if(districts[district]&&assets[district]){
+    const place=districts[district],x=W*place.xy[0],y=H*place.xy[1]
+    c.drawImage(assets[district],0,0,W,H)
+    if(district==='orchard'&&quiet){
+      const warm=c.createLinearGradient(0,0,W,H);warm.addColorStop(0,'#ffecaa54');warm.addColorStop(1,'#fff4b80b')
+      c.fillStyle=warm;c.fillRect(0,0,W,H)
+      for(let i=0;i<7;i++)disk(c,98+32*i,96+((i*27)%83),1.7,'#fff1bf')
+    }
+    const glow=c.createLinearGradient(0,0,0,72);glow.addColorStop(0,place.ink==='#355443'?'#f6efbdbb':'#234636be');glow.addColorStop(1,'#28453900')
+    c.fillStyle=glow;c.fillRect(0,0,W,72);c.fillStyle=place.ink;c.font='700 30px sans-serif';c.fillText(place.title,22,51)
+    c.lineWidth=1.5;c.strokeStyle='#fff1bd';c.beginPath();c.ellipse(x,y,8,4,0,0,Math.PI*2);c.stroke()
+    disk(c,x,y-7,2.2,'#fff1bd')
+    c.restore()
+    return blend>.55?orbit:[{id:'district-action',x:dx+x*scale,y:dy+y*scale,r:17}]
+  }
   c.drawImage(assets.base,0,0,W,H)
   const picks=new Set(),completed=new Set()
   for(const x of Object.values(state.eventDays||{})){if(!x.pick)continue;picks.add(x.pick);if(x.done)completed.add(x.pick)}
