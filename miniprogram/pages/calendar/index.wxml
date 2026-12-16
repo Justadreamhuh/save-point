@@ -32,13 +32,18 @@
       </view>
     </view>
     <view wx:for="{{notes}}" wx:key="id" class="entry">
-      <view class="meta"><text>{{item.time}}</text><text wx:if="{{item.objectName}}" class="object">{{item.objectName}}</text></view>
+      <view class="meta"><text>{{item.time}}</text><text wx:if="{{item.objectName}}" class="object">{{item.objectName}}</text><text wx:if="{{item.progress}}" class="object">{{item.progress}}</text></view>
       <text selectable="true" class="copy">{{item.text}}</text>
       <text wx:if="{{item.legacy}}" class="past">{{item.legacy}}</text>
       <view wx:if="{{item.step}}" class="row step">
         <text class="muted">{{item.done ? '已完成' : '下一步'}}</text><text class="value {{item.done ? 'finished' : ''}}">{{item.step}}</text>
       </view>
     </view>
-    <view wx:if="{{!count && !card}}" class="empty">{{selected > today ? '这一天还没到。' : '这一天没有记录。'}}</view>
+    <view wx:if="{{visit}}" class="card">
+      <view class="row"><text class="muted">{{visit.location}}</text><text class="choice">{{visit.title}}</text></view>
+      <view class="row step"><text class="muted">{{visit.claimed ? '已收下' : '遇见'}}</text><text class="value">{{visit.claimed ? visit.gift : visit.story}}</text></view>
+      <button wx:if="{{!visit.claimed}}" class="cal-gift" bindtap="claimGift">收下{{visit.gift}}</button>
+    </view>
+    <view wx:if="{{!count && !card && !visit}}" class="empty">{{selected > today ? '这一天还没到。' : '这一天没有记录。'}}</view>
   </block>
 </view>

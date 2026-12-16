@@ -1,5 +1,6 @@
 // Pure model shared by the mini program and offline preview.
 const J=require('./journal')
+const V=require('./visits')
 const KEY='sp.world.v2', DRAFT='sp.world.draft.v2', FORMAT='save-point/world-v2'
 const names={stone:'小石头',ticket:'票根',butterfly:'蝴蝶',score:'琴谱',lamp:'台灯',radio:'收音机'}
 const props=['lamp','radio']
@@ -11,7 +12,7 @@ const eventCards=[
   {id:'play',title:'做点喜欢的',detail:'留一张唱片',icon:'/assets/harbor/card-studio.png',reward:'工作室多了一张唱片',complete:'工作室旁多了两个音符',doneLabel:'我去玩了'}
 ]
 const eventKinds=new Set(eventCards.map(c=>c.id))
-const empty=()=>({format:FORMAT,objects:[],entries:[],choices:[],eventDays:{},weather:'sun',prop:'lamp',view:[.12,.14]})
+const empty=()=>({format:FORMAT,objects:[],entries:[],choices:[],eventDays:{},visits:V.normalize(null),weather:'sun',prop:'lamp',view:[.12,.14]})
 const ids=x=>typeof x==='string'&&/^[0-9a-z-]{1,64}$/.test(x)
 const clean=(x,n)=>{if(typeof x!=='string'||x.length>n)throw Error('INVALID');return x.trim()}
 const requireThat=ok=>{if(!ok)throw Error('INVALID')}
@@ -54,6 +55,7 @@ function normalize(w){
     requireThat(slot.pick||!nextStep)
     result.eventDays[date]={proof:slot.proof,pick:slot.pick,nextStep,done:!!(nextStep&&slot.done===true)}
   }
+  result.visits=V.normalize(w.visits)
   return result
 }
 function serialize(w){
@@ -180,9 +182,14 @@ function restore(w,raw){
   const present=new Set([...w.entries,...newEntries].map(e=>e.id))
   let eventCount=0
   for(const [date,slot] of Object.entries(other.eventDays||{}))if(!eventDays[date]&&present.has(slot.proof)){eventDays[date]=slot;eventCount++}
-  const book=normalize({...w,eventDays,view:useIncoming?other.view:w.view,weather:useIncoming?other.weather:w.weather,prop:useIncoming?other.prop:w.prop,
+  const dates={...(w.visits?.dates||{})}
+  let visitCount=0
+  for(const [day,v] of Object.entries(other.visits.dates)){
+    if(!dates[day]||dates[day].card===v.card&&!dates[day].claimed&&v.claimed){dates[day]=v;visitCount++}
+  }
+  const book=normalize({...w,eventDays,visits:{...w.visits,dates},view:useIncoming?other.view:w.view,weather:useIncoming?other.weather:w.weather,prop:useIncoming?other.prop:w.prop,
     objects:[...w.objects,...addedObjects],entries:[...w.entries,...newEntries],choices:[...w.choices,...other.choices.filter(c=>accepted.has(c.proof))]})
-  return {book,count:newEntries.length,eventCount}
+  return {book,count:newEntries.length,eventCount,visitCount}
 }
 const demo=()=>{const w=add(empty(),{text:'听到一段配乐，有点想重新弹琴。',kind:'score'},new Date(2025,1,1,21));const o=w.objects[0];return add(w,{text:'弹完了前八小节。',object:o.id,flag:'done'},new Date(2025,1,3,21))}
 module.exports={KEY,DRAFT,FORMAT,names,props,skies,empty,open,write,serialize,normalize,migrate,add,edit,remove,state,routes,choose,carry,restore,demo,eventCards,offerDay,cardsFor,pickDay,saveStep,finishStep,nextEvent}

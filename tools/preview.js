@@ -48,9 +48,9 @@ function compile(nodes){
 const compiled=compile(parse(src))
 const calendarTemplate=planet?compile(parse(read('pages/calendar/index.wxml'))):''
 const calendarCss=planet?read('pages/calendar/index.wxss').replace(/(-?\d*\.?\d+)rpx/g,(_,x)=>'calc('+x+' * var(--u))').replace(/\bpage\s*\{/g,'body {'):''
-const calendarBoot=planet?read('pages/calendar/index.js').replace("require('../../lib/world')","World").replace("require('../../lib/storage')","Store").replace("require('./model')","CalendarModel"):''
+const calendarBoot=planet?read('pages/calendar/index.js').replace("require('../../lib/world')","World").replace("require('../../lib/storage')","Store").replace("require('./model')","CalendarModel").replace("const V = require('../../lib/visits')","const V = Visits"):''
 
-const boot=read(page+'.js').replace("require('../../lib/journal')","Journal").replace("require('../../lib/storage')","Store").replace("require('../../lib/world')","World").replace("require('../../lib/planet')","Planet").replace("require('../../lib/harbor')","Harbor")
+const boot=read(page+'.js').replace("require('../../lib/journal')","Journal").replace("require('../../lib/storage')","Store").replace("require('../../lib/world')","World").replace("require('../../lib/planet')","Planet").replace("require('../../lib/harbor')","Harbor").replace("require('../../lib/visits')","Visits")
 const journal=read('lib/journal.js')
 const storage=read('lib/storage.js').replace("require('./journal')","Journal")
 const rabbit=fs.readFileSync(path.join(root,'assets/bunny.png')).toString('base64')
@@ -61,12 +61,13 @@ const source=[
   'const Journal=(()=>{const module={};'+journal+'\nreturn module.exports})();',
   'const Store=(()=>{const module={};'+storage+'\nreturn module.exports})();',
   ...(planet?[
-    'const World=(()=>{const module={};'+read('lib/world.js').replace("require('./journal')","Journal")+'\nreturn module.exports})();',
+    'const Visits=(()=>{const module={};'+read('lib/visits.js')+'\nreturn module.exports})();',
+    'const World=(()=>{const module={};'+read('lib/world.js').replace("require('./journal')","Journal").replace("require('./visits')","Visits")+'\nreturn module.exports})();',
     'const Planet=(()=>{const module={};'+read('lib/planet.js')+'\nreturn module.exports})();',
     'const OrbitEngine=(()=>{const module={};'+read('lib/orbit.js')+'\nreturn module.exports})();',
-    'const Harbor=(()=>{const module={};'+read('lib/harbor.js').replace("require('./orbit')","OrbitEngine")+'\nreturn module.exports})();',
+    'const Harbor=(()=>{const module={};'+read('lib/harbor.js').replace("require('./orbit')","OrbitEngine").replace("const Visits=require('./visits')","")+'\nreturn module.exports})();',
     'const sceneAssets='+JSON.stringify(sceneAssets)+';',
-    'const CalendarModel=(()=>{const module={};'+read('pages/calendar/model.js')+'\nreturn module.exports})();',
+    'const CalendarModel=(()=>{const module={};'+read('pages/calendar/model.js').replace("require('../../lib/visits')","Visits")+'\nreturn module.exports})();',
     'function calendarTemplate(data,element,append){with(data){'+calendarTemplate+'}}',
     'const calendarFactory=Page=>{'+calendarBoot+'};',
     'const calendarCss='+JSON.stringify(calendarCss)+';'

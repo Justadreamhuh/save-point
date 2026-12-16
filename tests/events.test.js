@@ -48,7 +48,7 @@ test('actual mini program page connects save, defer, reopen, zoom, plan and cale
     page.touchEnd({touches:[]})
     page.openWrite();page.type({detail:{value:'下班后弹了八小节琴'}});page.save()
     const day=page.book.entries[0].date
-    assert.equal(page.data.panel,'event')
+    assert.equal(page.data.panel,'');assert.equal(page.data.inlineCards,true)
     assert.equal(page.drawObjects.length,0)
     page.close();assert.equal(M.open(wxMock,S).eventDays[day].pick,'')
     page.showPending();page.chooseEvent(event('advance'))
@@ -61,7 +61,7 @@ test('actual mini program page connects save, defer, reopen, zoom, plan and cale
     assert.equal(selected.notes[0].text,'下班后弹了八小节琴')
     assert.deepEqual(selected.card,{label:'再走一步',step:'练第七小节',done:true})
     page.openWrite();page.type({detail:{value:'又留一句'}});page.save()
-    assert.notEqual(page.data.panel,'event')
+    assert.equal(page.data.inlineCards,false)
     page.calendar();assert.equal(url,'/pages/calendar/index')
     page.calendar(day);assert.equal(url,'/pages/calendar/index?date='+day)
   }finally{page.onUnload();delete global.Page;delete global.wx}
@@ -73,4 +73,34 @@ test('the chosen world landmark stays after animation; no completed state requir
    const dots=G.frame(g,{...M.empty(),eventDays:samples},[.04,.12],[],null,null,z)
    for(const pick of ['advance','rest','play'])assert.ok(dots.some(o=>o.id==='event-'+pick))
  }
+})
+
+test('home slider and visit log stay independent of the journal and a visit remains claimable from calendar',()=>{
+ const V=require('../miniprogram/lib/visits')
+ let page,calendar
+ const wxMock={...local(),getAppBaseInfo:()=>({reduceMotionEnabled:true})}
+ const setup=(path,assign)=>{
+   global.Page=o=>{assign(o);o.setData=(p,cb)=>{Object.assign(o.data,p);cb?.()}}
+   const mod=require.resolve(path);delete require.cache[mod];require(mod)
+ }
+ global.wx=wxMock
+ setup('../miniprogram/pages/planet/index',o=>{page=o})
+ try{
+   page.onLoad();page.onShow()
+   const today=page.data.todayVisit.date,prev='2026-12-01'
+   assert.ok(page.data.todayVisit&&!page.data.todayVisit.claimed)
+   page.slideZoom({detail:{value:58}});assert.equal(page.zoom,.58)
+   page.endZoom({detail:{value:100}});assert.equal(page.data.zoomPercent,100)
+   page.visitPlace('studio');assert.equal(page.zoom,0);assert.equal(page.data.activePlace.id,'studio')
+   page.openVisit();page.claimVisit();assert.equal(page.data.todayVisit.claimed,true)
+   assert.equal(page.book.entries.length,0);assert.deepEqual(page.book.eventDays,{})
+   M.write(wxMock,{...page.book,visits:V.openDay(page.book.visits,prev)})
+   setup('../miniprogram/pages/calendar/index',o=>{calendar=o})
+   calendar.onLoad({date:prev});calendar.onShow()
+   assert.equal(calendar.data.visit.claimed,false)
+   assert.equal(calendar.data.cells.find(x=>x.id===prev).active,false)
+   calendar.claimGift();assert.equal(calendar.data.visit.claimed,true)
+   assert.equal(V.seen(M.open(wxMock,S).visits,prev).claimed,true)
+   assert.equal(V.seen(M.open(wxMock,S).visits,today).claimed,true)
+ }finally{page.onUnload();delete global.Page;delete global.wx}
 })

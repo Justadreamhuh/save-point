@@ -1,6 +1,7 @@
 // The near camera uses the exact original Late Wind Harbor art, with small
 // transparent layers for the chosen event. It is not a magnified globe.
 const Orbit=require('./orbit')
+const Visits=require('./visits')
 const W=480,H=331
 const S=480/664
 const layers={
@@ -97,7 +98,26 @@ function pins(c,objects){
   })
   return dots
 }
-function frame(c,state,view,objects,flash,assets={},zoom=0,decorating=false){
+const locations={pier:coord(352,399),orchard:coord(501,274),studio:coord(309,322)}
+const placeIds={码头:'pier',果园:'orchard',工作室:'studio'}
+function smallGifts(c,state,placeSpot){
+  const known=new Set(),byId=new Map(Visits.cards.map(x=>[x.id,x]))
+  for(const day of Object.values(state.visits?.dates||{}))if(day.claimed&&byId.has(day.card)){
+    const place=placeIds[byId.get(day.card).location]
+    if(place)known.add(place)
+  }
+  for(const id of known){
+    const [x,y]=locations[id];const f=id==='orchard'?'#e9ad6a':id==='studio'?'#bb775d':'#f6e2a3'
+    c.beginPath();c.ellipse(x+3,y+3,5,1.8,0,0,Math.PI*2);c.fillStyle='#53624a60';c.fill()
+    disk(c,x,y,2.7,f);disk(c,x-1,y-.9,1,'#fff0bf')
+  }
+  if(locations[placeSpot]){
+    const [x,y]=locations[placeSpot]
+    c.lineWidth=1.6;c.strokeStyle='#fff1aa';c.beginPath();c.ellipse(x,y+3,11,5.5,0,0,Math.PI*2);c.stroke()
+    disk(c,x,y-9,2.8,'#fff2ba')
+  }
+}
+function frame(c,state,view,objects,flash,assets={},zoom=0,decorating=false,placeSpot=''){
   c.fillStyle='#efdcad';c.fillRect(0,0,W,H)
   const wide=clamp(zoom),blend=zstep(wide)
   const orbit=blend>0?Orbit.frame(c,state,view,objects,flash):[]
@@ -128,6 +148,7 @@ function frame(c,state,view,objects,flash,assets={},zoom=0,decorating=false){
     dots.push({id:'prop',x:props[0][0],y:props[0][1],r:12})
   }
   if(objects.length)dots.push(...pins(c,objects))
+  smallGifts(c,state,placeSpot)
   weather(c,state.weather)
   if(active)signal(c,assets,active.id,active.progress)
   if(typeof flash==='string'&&flash!=='prop'){

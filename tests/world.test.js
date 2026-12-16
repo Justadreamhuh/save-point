@@ -117,7 +117,7 @@ test('an open panel invalidates any pending native Canvas mount; going back remo
   page.onLoad()
   page.onReady()
   const oldQuery=query
-  page.openWrite()
+  page.menu()
   let count=0
   const fake={getContext:()=>{count++;return {scale(){}}}}
   oldQuery([{node:fake,width:320,height:275,left:0,top:0}])

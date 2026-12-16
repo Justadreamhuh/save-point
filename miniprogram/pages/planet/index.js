@@ -1,11 +1,17 @@
 const M=require('../../lib/world')
 const G=require('../../lib/planet')
 const H=require('../../lib/harbor')
+const V=require('../../lib/visits')
 const J=require('../../lib/journal')
 const legacy=require('../../lib/storage')
 const weather=[{id:'sun',title:'晴'},{id:'cloud',title:'阴'},{id:'rain',title:'雨'}]
 const kinds=Object.keys(M.names).map(id=>({id,title:M.names[id]}))
 const titles={light:'窗台亮了',record:'多了一张唱片',carry:'已经夹好纸条',path:'草坡小路接通了'}
+const places=[
+  {id:'pier',title:'码头',detail:'可以看看潮水，也可以回看以前的记录。'},
+  {id:'orchard',title:'果园',detail:'风会把叶子吹到小路上。这里没什么要做的。'},
+  {id:'studio',title:'工作室',detail:'上次停下的地方，还留着。'}
+]
 const homeView=[.04,.12]
 const bounded=(x,a,b)=>Math.max(a,Math.min(b,x))
 const gap=(a,b)=>Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)
@@ -14,7 +20,7 @@ function summary(e,o){return e.flag==='milestone'?'「'+o.name+'」到了一个�
 Page({
   data:{top:32,panel:'',decorating:false,text:'',status:'',feedback:'',active:null,draftStatus:'',target:'',targetName:'',kind:'stone',picking:false,did:false,milestone:false,
     objects:[],all:[],today:[],carry:null,routes:[],choice:null,choiceText:'',reviewAll:false,proof:'',headline:'',weather,weatherNow:'sun',kinds,props:[{id:'lamp',title:'台灯'},{id:'radio',title:'收音机'}],prop:'lamp',
-    cameraReady:false,wide:false,pendingEvent:'',eventDate:'',eventCards:[],eventResult:null,stepsOpen:false,stepDraft:'',stepSaved:false,editing:'',isDemo:false,readError:false,stamp:'',nameDraft:'',moveId:'',reducing:false,choiceLogs:[]},
+    cameraReady:false,wide:false,zoomPercent:0,homeFocus:false,inlineCards:false,places,todayVisit:null,visitOpen:false,activePlace:null,pendingEvent:'',eventDate:'',eventCards:[],eventResult:null,stepsOpen:false,stepDraft:'',stepSaved:false,editing:'',isDemo:false,readError:false,stamp:'',nameDraft:'',moveId:'',reducing:false,choiceLogs:[]},
   onLoad(){
     let top=32
     try{const menu=wx.getMenuButtonBoundingClientRect();if(menu.top>0)top=menu.top+menu.height+10}catch(_){}
@@ -72,7 +78,16 @@ Page({
     })
   },
   onPageScroll({scrollTop}){this.scroll=scrollTop},
-  onShow(){if(this.book){this.update();if(this.data.panel==='today')this.review()}},
+  onShow(){
+    if(!this.book)return
+    const day=J.dateKey(new Date())
+    if(!this.sample&&!this.data.readError)try{this.book=M.open(wx,legacy)}catch(_){this.setData({readError:true,status:'暂时读不到存档。'})}
+    if(!this.sample&&!this.data.readError&&!V.seen(this.book.visits,day)){
+      try{this.book=M.write(wx,{...this.book,visits:V.openDay(this.book.visits,day)})}catch(_){}
+    }
+    this.update()
+    if(this.data.panel==='today')this.review()
+  },
   onHide(){clearTimeout(this.spin);this.spin=null;clearTimeout(this.effectTimer);this.effectTimer=null;this.flash=null},
   onUnload(){clearTimeout(this.spin);clearTimeout(this.effectTimer)},
   current(){return this.sample||(this.decorDraft?{...this.book,...this.decorDraft}:this.book)},
@@ -83,10 +98,10 @@ Page({
     this.drawObjects=M.state({...w,entries:w.entries.filter(e=>!(w.eventDays?.[e.date]?.proof===e.id&&!w.eventDays[e.date].pick))}).filter(o=>o.logs.length)
     const step=next.step&&w.eventDays[next.step]
     const byId=new Map(objects.map(o=>[o.id,o.name]))
-    this.setData({objects,all:w.entries.map(e=>({...e,objectName:byId.get(e.object)||''})),carry:this.sample?null:M.carry(w,key),weatherNow:w.weather,prop:w.prop,stamp:key.replace(/-/g,'.'),isDemo:!!this.sample,pendingEvent:this.sample?'':next.pending||'',openStep:this.sample||!step?null:{day:next.step,text:step.nextStep}})
+    this.setData({objects,all:w.entries.map(e=>({...e,objectName:byId.get(e.object)||''})),carry:this.sample?null:M.carry(w,key),weatherNow:w.weather,prop:w.prop,stamp:key.replace(/-/g,'.'),isDemo:!!this.sample,pendingEvent:this.sample?'':next.pending||'',openStep:this.sample||!step?null:{day:next.step,text:step.nextStep},todayVisit:this.sample?null:V.seen(w.visits,key)})
     this.paint()
   },
-  paint(){if(this.ctx){try{this.dots=H.frame(this.ctx,this.current(),this.view,this.drawObjects||[],this.flash,this.textures||{},this.zoom??0,!!this.decorDraft)}catch(_){this.ctx=null;this.setData({cameraReady:false})}}},
+  paint(){if(this.ctx){try{this.dots=H.frame(this.ctx,this.current(),this.view,this.drawObjects||[],this.flash,this.textures||{},this.zoom??0,!!this.decorDraft,this.placeSpot)}catch(_){this.ctx=null;this.setData({cameraReady:false})}}},
   commit(next,fail='保存失败，原来的存档还在。'){
     if(this.data.readError||this.sample){this.setData({status:'目前不能写入。'});return false}
     try{this.book=M.write(wx,next)}catch(err){this.setData({status:err.message==='LIMIT'?'本地容量快满了。请先备份，腾出存档空间后再试。':fail});return false}
@@ -102,7 +117,8 @@ Page({
   },
   openWrite(){
     if(this.sample||this.data.readError)return
-    this.panelTo({panel:'write',status:'',editing:'',picking:false,did:false,milestone:false,kind:'stone',nameDraft:''})
+    this.panelTo({panel:'',homeFocus:true,status:'',editing:'',picking:false,did:false,milestone:false,kind:'stone',nameDraft:''})
+    if(wx.pageScrollTo)wx.pageScrollTo({selector:'#home-write',duration:0})
   },
   attachWrite(){
     if(this.sample||!this.data.active)return
@@ -112,7 +128,8 @@ Page({
     }else this.startTarget(o)
   },
   startTarget(o){this.openWrite();this.setData({target:o.id,targetName:o.name});this.draft()},
-  type(e){this.setData({text:e.detail.value});this.draft()},
+  type(e){this.setData({text:e.detail.value,homeFocus:false,status:''});this.draft()},
+  blurHome(){if(this.data.homeFocus)this.setData({homeFocus:false})},
   name(e){this.setData({nameDraft:e.detail.value})},
   renameKind(e){this.setData({kind:id(e)})},
   togglePick(){this.setData({picking:!this.data.picking})},
@@ -134,16 +151,21 @@ Page({
       const o=this.objects.find(x=>x.id===saved.object)
       if(!d.editing){try{wx.setStorageSync(M.DRAFT,{text:'',target:''});}catch(_){}}
       const suspended=this.suspendedDraft;this.suspendedDraft=null
-      this.panelTo({panel:pending?'event':'',text:suspended?.text||'',target:suspended?.target||'',targetName:suspended?.targetName||'',status:'',editing:'',draftStatus:suspended?.draftStatus||'',
+      this.panelTo({panel:'',inlineCards:pending,homeFocus:false,picking:false,did:false,milestone:false,kind:'stone',nameDraft:'',text:suspended?.text||'',target:suspended?.target||'',targetName:suspended?.targetName||'',status:'',editing:'',draftStatus:suspended?.draftStatus||'',
         ...(pending?{eventDate:saved.date,eventCards:M.cardsFor(this.book,saved.date)}:{}),
         feedback:d.editing?'已更新':'已保存'})
+      if(pending&&wx.pageScrollTo){
+        try{wx.hideKeyboard?.()}catch(_){}
+        const show=()=>wx.pageScrollTo({selector:'#home-events',duration:this.data.reducing?0:190})
+        if(wx.nextTick)wx.nextTick(show);else show()
+      }
       if(!pending&&!d.editing)this.reveal(o.id)
     }catch(_){this.setData({status:'保存失败，文字还在。'})}finally{this.busy=false}
   },
   close(){
     const d=this.suspendedDraft
     this.suspendedDraft=null
-    this.panelTo({panel:'',status:'',editing:'',choice:null,...(d||{})})
+    this.panelTo({panel:'',status:'',editing:'',choice:null,inlineCards:false,homeFocus:false,...(d||{})})
   },
   reveal(object,at=object){
     this.flash=object
@@ -164,11 +186,16 @@ Page({
     };tick()
   },
   setZoom(value){
+    if(!Number.isFinite(value))return
     this.zoom=bounded(value,0,1)
-    const wide=this.zoom>=.55
-    if(wide!==this.data.wide)this.setData({wide})
+    const wide=this.zoom>=.55, zoomPercent=Math.round(this.zoom*100),patch={}
+    if(wide!==this.data.wide)patch.wide=wide
+    if(zoomPercent!==this.data.zoomPercent)patch.zoomPercent=zoomPercent
+    if(Object.keys(patch).length)this.setData(patch)
     this.paint()
   },
+  slideZoom(e){clearTimeout(this.spin);this.spin=null;this.setZoom(Number(e.detail.value)/100)},
+  endZoom(e){clearTimeout(this.spin);this.spin=null;this.setZoom(Number(e.detail.value)/100)},
   toggleZoom(){
     if(this.data.panel)return
     const current=this.zoom||0,to=current>=.55?0:1
@@ -222,7 +249,8 @@ Page({
     const x=(t.clientX-r.left)*H.W/r.width,y=(t.clientY-r.top+(this.scroll||0)-(this.rectScroll||0))*H.H/r.height
     const dot=[...(this.dots||[])].reverse().filter(p=>Math.hypot(p.x-x,p.y-y)<Math.max(this.minTap||26,p.r)).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0]
     if(this.decorDraft)return
-    if(dot?.id==='harbor'){this.view=homeView.slice();this.zoomTo(0)}
+    if(dot?.id?.startsWith('place-'))this.visitPlace(dot.id.slice(6))
+    else if(dot?.id==='harbor'){this.view=homeView.slice();this.zoomTo(0)}
     else if(dot?.id?.startsWith('event-')){
       const pick=dot.id.slice(6), day=Object.keys(this.book.eventDays).sort().reverse().find(k=>this.book.eventDays[k].pick===pick)
       if(day)this.calendar(day)
@@ -233,10 +261,39 @@ Page({
   },
   cancelTouch(){this.drag=null},
   calendar(day){if(!this.sample)wx.navigateTo({url:'/pages/calendar/index'+(typeof day==='string'?'?date='+day:'')})},
+  visitPlace(e){
+    const place=places.find(p=>p.id===(typeof e==='string'?e:id(e)))
+    if(!place)return
+    this.placeSpot=place.id;this.view=homeView.slice();this.zoomTo(0)
+    this.setData({activePlace:place,visitOpen:false},()=>this.paint())
+    if(wx.pageScrollTo)wx.pageScrollTo({scrollTop:0,duration:140})
+  },
+  openVisit(){
+    const daily=this.data.todayVisit,place=daily&&places.find(p=>p.title===daily.location)
+    if(!daily)return
+    this.placeSpot=place?.id||'';this.view=homeView.slice();this.zoomTo(0)
+    this.setData({visitOpen:true,activePlace:null},()=>this.paint())
+  },
+  closeVisit(){this.placeSpot='';this.setData({visitOpen:false,activePlace:null},()=>this.paint())},
+  claimVisit(){
+    const daily=this.data.todayVisit
+    if(!daily||daily.claimed||this.sample||this.data.readError)return
+    try{
+      if(this.commit({...this.book,visits:V.claim(this.book.visits,daily.date)})){
+        this.setData({feedback:'收下了'+daily.gift})
+        this.paint()
+      }
+    }catch(_){this.setData({status:'没有收下，再试一次。'})}
+  },
   showPending(){if(this.data.pendingEvent)this.showEvent(this.data.pendingEvent)},
+  deferCards(){this.setData({inlineCards:false,status:''})},
   showEvent(day){
     if(this.sample||this.data.readError||this.book.eventDays?.[day]?.pick)return
-    this.panelTo({panel:'event',eventDate:day,eventCards:M.cardsFor(this.book,day),status:''})
+    this.panelTo({panel:'',inlineCards:true,eventDate:day,eventCards:M.cardsFor(this.book,day),status:''})
+    if(wx.pageScrollTo){
+      const show=()=>wx.pageScrollTo({selector:'#home-events',duration:this.data.reducing?0:190})
+      if(wx.nextTick)wx.nextTick(show);else show()
+    }
   },
   chooseEvent(e){
     const day=this.data.eventDate,pick=id(e),card=this.data.eventCards.find(c=>c.id===pick)
@@ -245,7 +302,8 @@ Page({
     try{
       if(!this.commit(M.pickDay(this.book,day,pick)))return
       this.view=homeView.slice();this.setZoom(0)
-      this.panelTo({panel:'',eventResult:{...card,day,nextStep:'',done:false},stepDraft:card.suggest,stepsOpen:false,stepSaved:false,status:'',feedback:card.reward})
+      this.panelTo({panel:'',inlineCards:false,eventResult:{...card,day,nextStep:'',done:false},stepDraft:card.suggest,stepsOpen:false,stepSaved:false,status:'',feedback:card.reward})
+      if(wx.pageScrollTo)wx.pageScrollTo({scrollTop:0,duration:this.data.reducing?0:160})
       this.playEffect(pick)
     }catch(_){this.setData({status:'选择未保存。'})}finally{this.busy=false}
   },
@@ -264,7 +322,9 @@ Page({
     const day=this.data.openStep?.day, slot=day&&this.book.eventDays[day]
     if(!slot?.pick)return
     const card=M.eventCards.find(c=>c.id===slot.pick)
-    this.setData({eventResult:{...card,day,nextStep:slot.nextStep,done:slot.done},stepDraft:slot.nextStep,stepsOpen:false,stepSaved:true,status:''})
+    this.setData({eventResult:{...card,day,nextStep:slot.nextStep,done:slot.done},stepDraft:slot.nextStep,stepsOpen:false,stepSaved:true,status:''},()=>{
+      if(wx.pageScrollTo)wx.pageScrollTo({selector:'#event-result',duration:this.data.reducing?0:150})
+    })
   },
   editEventStep(){this.setData({stepsOpen:true,status:''})},
   typeEventStep(e){this.setData({stepDraft:e.detail.value})},
@@ -405,8 +465,8 @@ Page({
       wx.getFileSystemManager().readFile({filePath:f.path,encoding:'utf8',success:({data})=>{
         let raw,result
         try{raw=JSON.parse(data);result=M.restore(this.book,raw)}catch(_){fail();return}
-        if(!result.count&&!result.eventCount){this.setData({status:'没有需要加入的新记录。'});return}
-        wx.showModal({title:'导入 '+result.count+' 条记录、'+result.eventCount+' 个选择？',content:'保留本机记录；不会覆盖同一条原话。',confirmText:'导入',success:r=>{
+        if(!result.count&&!result.eventCount&&!result.visitCount){this.setData({status:'没有需要加入的新记录。'});return}
+        wx.showModal({title:'导入这个备份？',content:'保留本机记录；不会覆盖同一条原话。',confirmText:'导入',success:r=>{
           if(!r.confirm)return
           try{const merged=M.restore(this.book,raw);if(this.commit(merged.book)){this.view=this.book.view.slice();this.paint();this.setData({status:'已导入。'})}}catch(_){fail()}
         }})

@@ -10,7 +10,15 @@
       <text class="harbor-title {{cameraReady ? 'fallback-hidden' : ''}}">晚风港</text>
       <canvas id="world" type="2d" class="world {{cameraReady ? 'world-ready' : 'world-loading'}}" aria-label="{{wide ? '星球全景' : '晚风港近景'}}" disable-scroll="{{true}}" bindtouchstart="touchStart" catchtouchmove="touchMove" bindtouchend="touchEnd" bindtouchcancel="cancelTouch"></canvas>
     </view>
-    <view class="frame-foot"><button wx:if="{{cameraReady}}" class="quiet small" bindtap="toggleZoom">{{wide ? '拉近' : '看全景'}}</button><text wx:if="{{feedback}}" class="scene-feedback" aria-live="polite">{{feedback}}</text><button wx:if="{{!decorating && !isDemo}}" class="quiet small" bindtap="arrange">布置</button></view>
+    <view class="frame-foot camera-bar">
+      <text class="lens-label">近景</text>
+      <slider id="zoom" class="zoom-track" aria-label="镜头远近" min="0" max="100" step="1" value="{{zoomPercent}}" disabled="{{!cameraReady}}" block-size="17" activeColor="#50745d" backgroundColor="#d9e2d5" block-color="#50745d" bindchanging="slideZoom" bindchange="endZoom" />
+      <text class="lens-label">全景</text>
+      <button wx:if="{{!decorating && !isDemo}}" class="quiet small arrange-link" bindtap="arrange">布置</button>
+    </view>
+    <view wx:if="{{wide && !decorating}}" class="place-list">
+      <button wx:for="{{places}}" wx:key="id" class="quiet small" data-id="{{item.id}}" bindtap="visitPlace">{{item.title}}</button>
+    </view>
   </view>
   <view wx:if="{{decorating}}" class="decor-shelf">
     <view class="decor-row"><text class="decor-label">窗边</text><view class="decor-choices">
@@ -22,18 +30,43 @@
     <view wx:if="{{status}}" class="status">{{status}}</view>
     <button class="primary decor-save" bindtap="saveDecor">保存布置</button>
   </view>
-  <view wx:else class="actions">
-    <button wx:if="{{!isDemo}}" class="primary" bindtap="openWrite" disabled="{{readError}}">＋ 记一笔</button>
-    <button wx:else class="primary" bindtap="endDemo">回到我的星球</button>
-    <button wx:if="{{!isDemo}}" class="secondary calendar-entry" bindtap="calendar">日历</button>
+  <view wx:elif="{{isDemo}}" class="actions"><button class="primary" bindtap="endDemo">回到我的星球</button></view>
+  <view wx:else class="home-write" id="home-write">
+    <textarea class="editor home-editor" data-field="entry" aria-label="记一笔" value="{{text}}" focus="{{homeFocus}}" maxlength="1200" placeholder="今天想留下什么？" bindinput="type" bindblur="blurHome" confirm-type="done" cursor-spacing="20"></textarea>
+    <view wx:if="{{(status && !eventResult) || targetName || (feedback && !text && !eventResult && !inlineCards)}}" class="home-note" aria-live="polite">{{status || (targetName ? ('放进「' + targetName + '」') : feedback)}}</view>
+    <view class="actions home-actions">
+      <button class="primary" bindtap="save" disabled="{{!text || readError}}">保存</button>
+      <button class="secondary calendar-entry" bindtap="calendar">日历</button>
+    </view>
+    <view wx:if="{{text}}" class="write-tools">
+      <button class="quiet small" bindtap="togglePick">{{targetName ? '换个物件' : '放到物件里'}}</button>
+      <button class="quiet small" bindtap="done">{{did ? '✓ 我做到了' : '我做到了'}}</button>
+    </view>
+    <view wx:if="{{text && picking}}" class="tray">
+      <button wx:for="{{objects}}" wx:key="id" class="chip" bindtap="selectTarget" data-id="{{item.id}}">{{item.name}}</button>
+      <button wx:if="{{target}}" class="chip" bindtap="selectTarget" data-id="">新建物件</button>
+      <view wx:if="{{!target}}" class="kinds">
+        <button wx:for="{{kinds}}" wx:key="id" class="chip {{kind === item.id ? 'selected' : ''}}" bindtap="renameKind" data-id="{{item.id}}">{{item.title}}</button>
+        <input class="field" data-field="name" placeholder="给新物件起个名字" value="{{nameDraft}}" maxlength="36" bindinput="name" />
+      </view>
+    </view>
+    <button wx:if="{{text && did}}" class="chip {{milestone ? 'selected' : ''}}" bindtap="milestone">{{milestone ? '✓ 完成一个阶段' : '完成一个阶段'}}</button>
   </view>
-  <view wx:if="{{!decorating && !isDemo && pendingEvent}}" class="continuation">
+  <view wx:if="{{!decorating && inlineCards}}" class="home-events" id="home-events">
+    <view class="split"><text class="section-title">选一张事件卡</text><button class="quiet small" bindtap="deferCards">稍后再选</button></view>
+    <view class="event-deck">
+      <button wx:for="{{eventCards}}" wx:key="id" class="event-card event-{{item.id}}" data-id="{{item.id}}" bindtap="chooseEvent">
+        <image class="event-icon" src="{{item.icon}}" mode="aspectFit" /><text class="event-title">{{item.title}}</text><text class="event-scene">{{item.detail}}</text><text class="event-suggest">{{item.suggest}}</text>
+      </button>
+    </view>
+  </view>
+  <view wx:if="{{!decorating && !isDemo && pendingEvent && !inlineCards}}" class="continuation">
     <button class="object-row" bindtap="showPending"><text>选事件卡</text><text class="row-meta">›</text></button>
   </view>
   <view wx:if="{{!decorating && !isDemo && openStep && !eventResult}}" class="continuation">
     <button class="object-row" bindtap="showSavedStep"><text class="next-title">下一步</text><text class="next-preview">{{openStep.text}}</text><text class="row-meta">›</text></button>
   </view>
-  <view wx:if="{{!decorating && eventResult}}" class="event-result">
+  <view wx:if="{{!decorating && eventResult}}" class="event-result" id="event-result">
     <view class="split"><text class="section-title">{{eventResult.title}}</text><button class="quiet small" bindtap="closeEventResult">关闭</button></view>
     <view wx:if="{{eventResult.done}}" class="sub">{{eventResult.complete}}</view>
     <block wx:elif="{{stepSaved && !stepsOpen}}">
@@ -51,6 +84,23 @@
     <view class="eyebrow">上次留下的纸条</view><view class="carry-text">{{carry.text}}</view>
     <view class="split"><button class="quiet" bindtap="continue">接着记</button><button class="quiet muted" bindtap="finishCarry">收好纸条</button></view>
   </view>
+  <view wx:if="{{!decorating && !isDemo && (todayVisit || activePlace)}}" class="harbor-note">
+    <button wx:if="{{todayVisit && !visitOpen && !activePlace}}" class="object-row" bindtap="openVisit">
+      <text>今天在{{todayVisit.location}}</text><text class="row-meta">›</text>
+    </button>
+    <view wx:if="{{activePlace || visitOpen}}" class="harbor-note-body">
+      <view class="split"><text class="section-title">{{activePlace ? activePlace.title : todayVisit.title}}</text><button class="quiet small" bindtap="closeVisit">关闭</button></view>
+      <view wx:if="{{activePlace}}" class="sub">{{activePlace.detail}}</view>
+      <block wx:if="{{todayVisit && (visitOpen || activePlace.title === todayVisit.location)}}">
+        <view wx:if="{{activePlace}}" class="visit-title">{{todayVisit.title}}</view>
+        <view class="sub">{{todayVisit.story}}</view>
+        <button wx:if="{{!todayVisit.claimed}}" class="quiet small collect-link" bindtap="claimVisit">收下{{todayVisit.gift}}</button>
+        <view wx:else class="gift-kept">已收下{{todayVisit.gift}}</view>
+      </block>
+      <button wx:if="{{activePlace && activePlace.id === 'pier'}}" class="quiet small collect-link" bindtap="calendar">看日历</button>
+      <button wx:if="{{activePlace && activePlace.id === 'studio' && openStep}}" class="quiet small collect-link" bindtap="showSavedStep">看上次留下的下一步</button>
+    </view>
+  </view>
   <view wx:if="{{!decorating}}" class="below">
     <view wx:if="{{objects.length}}" class="section-title">物件</view>
     <button wx:for="{{objects}}" wx:key="id" data-id="{{item.id}}" class="object-row" bindtap="oClick"><view class="object-label"><view class="object-tag tag-{{item.kind}}"></view><text>{{item.name}}</text></view><text class="row-meta">{{item.logs.length}} 条原话 ›</text></button>
@@ -63,7 +113,6 @@
     <view class="sheet-body">
     <view class="sheet-head">
       <view wx:if="{{panel === 'write'}}">{{editing ? '编辑记录' : '记一笔'}}</view>
-      <view wx:elif="{{panel === 'event'}}">选一张事件卡</view>
       <view wx:elif="{{panel === 'today'}}">看今天</view>
       <view wx:elif="{{panel === 'object'}}">{{active.name}}</view>
       <view wx:elif="{{panel === 'all'}}">全部记录</view>
@@ -78,28 +127,7 @@
       <textarea class="editor" data-field="entry" value="{{text}}" maxlength="1200" placeholder="今天想留下什么？一句就够。" bindinput="type" confirm-type="done" cursor-spacing="20"></textarea>
       <view class="status" aria-live="polite">{{status || draftStatus}}</view>
       <button class="primary" bindtap="save" disabled="{{!text || readError}}">保存</button>
-      <view wx:if="{{!editing}}">
-        <view class="split soft-line"><button class="quiet" bindtap="togglePick">{{targetName ? '换个物件' : '放到物件里（可选）'}}</button><button class="quiet" bindtap="done">{{did ? '✓ 我做到了' : '我做到了'}}</button></view>
-        <view wx:if="{{picking}}" class="tray">
-          <button wx:for="{{objects}}" wx:key="id" class="chip" bindtap="selectTarget" data-id="{{item.id}}">{{item.name}}</button>
-          <button wx:if="{{target}}" class="chip" bindtap="selectTarget" data-id="">新建物件</button>
-          <view wx:if="{{!target}}" class="kinds">
-            <button wx:for="{{kinds}}" wx:key="id" class="chip {{kind === item.id ? 'selected' : ''}}" bindtap="renameKind" data-id="{{item.id}}">{{item.title}}</button>
-            <input class="field" data-field="name" placeholder="给新物件起个名字（可选）" value="{{nameDraft}}" maxlength="36" bindinput="name" />
-          </view>
-        </view>
-        <view wx:if="{{did}}" class="soft-line"><button class="chip {{milestone ? 'selected' : ''}}" bindtap="milestone">{{milestone ? '✓ 完成了一个阶段' : '这一步完成了一个阶段'}}</button></view>
-      </view>
 
-    </view>
-
-    <view wx:elif="{{panel === 'event'}}">
-      <view class="event-deck">
-        <button wx:for="{{eventCards}}" wx:key="id" class="event-card event-{{item.id}}" data-id="{{item.id}}" bindtap="chooseEvent">
-          <image class="event-icon" src="{{item.icon}}" mode="aspectFit" /><text class="event-title">{{item.title}}</text><text class="event-scene">{{item.detail}}</text><text class="event-suggest">{{item.suggest}}</text>
-        </button>
-      </view>
-      <button class="quiet later" bindtap="close">稍后再选</button>
     </view>
 
     <view wx:elif="{{panel === 'today'}}">

@@ -35,3 +35,5 @@ page { background:#f7f6f0; color:#20262c }
 .empty { text-align:center; margin-top:40rpx; font-size:28rpx }
 .retry { margin:18rpx auto }
 @media (max-width:340px){.month{font-size:36rpx}.calendar{padding-left:26rpx;padding-right:26rpx}}
+
+.cal-gift{color:#315b49;text-align:left;min-height:78rpx;font-size:27rpx;padding:0 14rpx}

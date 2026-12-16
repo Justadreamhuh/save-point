@@ -1,9 +1,10 @@
 const W = require('../../lib/world')
 const legacy = require('../../lib/storage')
 const C = require('./model')
+const V = require('../../lib/visits')
 
 Page({
-  data: { weekdays: C.weekdays, failed: false, cells: [], notes: [], card: null },
+  data: { weekdays: C.weekdays, failed: false, cells: [], notes: [], card: null, visit: null },
   onLoad(options = {}) {
     if (C.valid(options.date)) this.requested = options.date
   },
@@ -17,8 +18,17 @@ Page({
       this.setData({failed:false, ...C.project(this.days, selected, today)})
     } catch (_) {
       this.days = null
-      this.setData({failed:true, cells:[], notes:[], card:null})
+      this.setData({failed:true, cells:[], notes:[], card:null, visit:null})
     }
+  },
+  claimGift(){
+    const date=this.data.selected
+    try{
+      const book=W.open(wx,legacy),visit=V.seen(book.visits,date)
+      if(!visit||visit.claimed)return
+      W.write(wx,{...book,visits:V.claim(book.visits,date)})
+      this.refresh()
+    }catch(_){wx.showToast?.({title:'没有收下，再试一次',icon:'none'})}
   },
   select(date) {
     if (this.days && C.valid(date)) this.setData(C.project(this.days, date, C.keyFor(new Date())))

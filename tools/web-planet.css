@@ -10,3 +10,4 @@ dialog button{display:inline-flex;margin-right:8px;padding:8px 14px}
 #toast:empty{display:none}
 @media (min-width:690px){.planet-app,.sheet{max-width:660px}.viewport{height:auto;aspect-ratio:8/7;max-height:540px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+.zoom-track{accent-color:#50745d}

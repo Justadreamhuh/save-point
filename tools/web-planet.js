@@ -38,7 +38,11 @@ const wx={
   createSelectorQuery:()=>({select(selector){return {fields(){return {exec(fn){const node=root.querySelector(selector);if(!node){fn([null]);return}const r=node.getBoundingClientRect();fn([{node,width:r.width,height:r.height,top:r.top,left:r.left}])}}}}}}),
   getStorageSync:loadKey,setStorageSync:(k,v)=>localStorage.setItem(k,JSON.stringify(v)),
   removeStorageSync:k=>localStorage.removeItem(k),
-  pageScrollTo:({scrollTop})=>{window.scrollTo(0,scrollTop);app.onPageScroll?.({scrollTop})},
+  pageScrollTo:({scrollTop,selector})=>{
+    const y=selector?root.querySelector(selector)?.getBoundingClientRect().top+window.scrollY:scrollTop
+    if(Number.isFinite(y))window.scrollTo(0,y)
+    app.onPageScroll?.({scrollTop:window.scrollY})
+  },
   navigateTo:({url})=>{
     if(!url.startsWith('/pages/calendar/index'))return
     app.onHide?.();calendar=true
@@ -73,7 +77,7 @@ const wx={
   }
 }
 const touches=new Map()
-const events=new Map([['bindinput','input'],['bindtap','click'],['bindtouchstart','pointerdown'],['catchtouchmove','pointermove'],['bindtouchend','pointerup'],['bindtouchcancel','pointercancel']])
+const events=new Map([['bindinput','input'],['bindchanging','input'],['bindchange','change'],['bindblur','blur'],['bindtap','click'],['bindtouchstart','pointerdown'],['catchtouchmove','pointermove'],['bindtouchend','pointerup'],['bindtouchcancel','pointercancel']])
 function invoke(node,e,key){
   if(key==='click'&&node._actions[key]==='$back'){wx.navigateBack();return}
   const point={clientX:e.clientX,clientY:e.clientY}
@@ -94,7 +98,8 @@ function repaint(){
   let parent=out
   function append(value){parent.append(document.createTextNode(String(value)))}
   function element(tag,attrs,children){
-    const node=el(({image:'img',view:'div',text:'span'})[tag]||tag);node._actions={}
+    const node=el(({image:'img',view:'div',text:'span',slider:'input'})[tag]||tag);node._actions={}
+    if(tag==='slider'){node.type='range';node.dataset.field='zoom'}
     if(tag==='canvas')node.createImage=()=>{
       const image=new Image(),prop=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src')
       Object.defineProperty(image,'src',{set(value){prop.set.call(this,sceneAssets[value]||value)},get(){return prop.get.call(this)}});return image
@@ -107,7 +112,7 @@ function repaint(){
       }else if(name==='disabled')node.disabled=!!value
       else if(name==='value')node.value=value
       else if(name==='src')node.src=sceneAssets[value]||rabbit
-      else if(/^data-|^aria-/.test(name)||['id','style','class','maxlength','placeholder','role'].includes(name))node.setAttribute(name,value)
+      else if(/^data-|^aria-/.test(name)||['id','style','class','maxlength','placeholder','role','min','max','step'].includes(name))node.setAttribute(name,value)
     }
     parent.append(node);const old=parent;parent=node;children();parent=old
   }
@@ -126,7 +131,7 @@ function repaint(){
       x._actions=y._actions
       for(const attr of Array.from(x.attributes))if(!y.hasAttribute(attr.name)&&!(x.tagName==='CANVAS'&&['width','height'].includes(attr.name)))x.removeAttribute(attr.name)
       for(const attr of y.attributes)if(x.getAttribute(attr.name)!==attr.value)x.setAttribute(attr.name,attr.value)
-      if(x.dataset.field&&x.value!==y.value)x.value=y.value
+      if(x.dataset.field&&x.value!==y.value&&!(x.type==='range'&&x.matches(':active')))x.value=y.value
       if(x.tagName!=='CANVAS')sync(x,y)
     }
   }
@@ -140,6 +145,7 @@ function Page(page){
   app.onLoad()
   repaint()
   app.onReady()
+  app.onShow?.()
   window.addEventListener('resize',()=>app.onReady?.())
   document.addEventListener('visibilitychange',()=>document.hidden?app.onHide?.():app.onShow?.())
   window.addEventListener('pagehide',()=>app.onHide?.())
