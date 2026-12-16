@@ -1,5 +1,6 @@
 const M=require('../../lib/world')
 const Music=require('../../lib/music')
+const Growth=require('../../lib/growth')
 const G=require('../../lib/planet')
 const H=require('../../lib/harbor')
 const V=require('../../lib/visits')
@@ -101,6 +102,7 @@ Page({
   update(){
     const w=this.current(), objects=M.state(w), now=new Date(), key=J.dateKey(now)
     this.objects=objects
+    this.growth=Growth.state(w)
     const next=M.nextEvent(w)
     this.drawObjects=M.state({...w,entries:w.entries.filter(e=>!(w.eventDays?.[e.date]?.proof===e.id&&!w.eventDays[e.date].pick))}).filter(o=>o.logs.length)
     const step=next.step&&w.eventDays[next.step]
@@ -111,7 +113,7 @@ Page({
     this.setData({objects,all:w.entries.map(e=>({...e,objectName:byId.get(e.object)||''})),carry:this.sample?null:M.carry(w,key),weatherNow:w.weather,prop:w.prop,stamp:key.replace(/-/g,'.'),isDemo:!!this.sample,pendingEvent:this.sample?'':next.pending||'',openStep:this.sample||!step?null:{day:next.step,text:step.nextStep},todayVisit:this.sample?null:V.seen(w.visits,key),recentProgress})
     this.paint()
   },
-  paint(){if(this.ctx){try{this.dots=H.frame(this.ctx,this.current(),this.view,this.drawObjects||[],this.flash,this.textures||{},this.zoom??0,!!this.decorDraft,this.placeSpot,this.data.district,this.data.quietOrchard,this.data.todayVisit?{...this.data.todayVisit,phase:this.dailyPhase??1}:null)}catch(_){this.ctx=null;this.setData({cameraReady:false})}}},
+  paint(){if(this.ctx){try{this.dots=H.frame(this.ctx,this.current(),this.view,this.drawObjects||[],this.flash,this.textures||{},this.zoom??0,!!this.decorDraft,this.placeSpot,this.data.district,this.data.quietOrchard,this.data.todayVisit?{...this.data.todayVisit,phase:this.dailyPhase??1}:null,this.growth?.stage||0)}catch(_){this.ctx=null;this.setData({cameraReady:false})}}},
   commit(next,fail='保存失败，原来的存档还在。'){
     if(this.data.readError||this.sample){this.setData({status:'目前不能写入。'});return false}
     try{this.book=M.write(wx,next)}catch(err){this.setData({status:err.message==='LIMIT'?'本地容量快满了。请先备份，腾出存档空间后再试。':fail});return false}
@@ -152,6 +154,7 @@ Page({
     if(!d.text.trim()){this.setData({status:'先写一句，再保存。'});return}
     this.busy=true;this.setData({status:'正在保存…'})
     try{
+      const growthBefore=this.growth?.stage||0
       const already=new Set(this.book.entries.map(e=>e.id))
       let w=d.editing?M.edit(this.book,d.editing,{text:d.text}):M.add({...this.book,view:this.view},{text:d.text,object:d.target,name:d.nameDraft.trim(),kind:d.kind,flag:d.milestone?'milestone':d.did?'done':'note'})
       const saved=d.editing?w.entries.find(x=>x.id===d.editing):w.entries.find(x=>!already.has(x.id))
@@ -163,7 +166,7 @@ Page({
       const suspended=this.suspendedDraft;this.suspendedDraft=null
       this.panelTo({panel:'',inlineCards:pending,homeFocus:false,picking:false,did:false,milestone:false,kind:'stone',nameDraft:'',text:suspended?.text||'',target:suspended?.target||'',targetName:suspended?.targetName||'',status:'',editing:'',draftStatus:suspended?.draftStatus||'',
         ...(pending?{eventDate:saved.date,eventCards:M.cardsFor(this.book,saved.date)}:{}),
-        feedback:d.editing?'已更新':'已保存'})
+        feedback:d.editing?'已更新':this.growth?.stage>growthBefore?this.growth.message:'已保存'})
       if(pending&&wx.pageScrollTo){
         try{wx.hideKeyboard?.()}catch(_){}
         const show=()=>wx.pageScrollTo({selector:'#home-events',duration:this.data.reducing?0:190})
@@ -401,9 +404,10 @@ Page({
   completeEventStep(){
     const r=this.data.eventResult
     if(!r?.nextStep||r.done)return
+    const growthBefore=this.growth?.stage||0
     try{if(this.commit(M.finishStep(this.book,r.day))){
       this.view=homeView.slice();this.setZoom(0)
-      this.setData({district:'',activePlace:null,visitOpen:false,eventResult:{...r,done:true},stepsOpen:false,feedback:r.complete,status:''})
+      this.setData({district:'',activePlace:null,visitOpen:false,eventResult:{...r,done:true,complete:this.growth?.stage>growthBefore?this.growth.message:r.complete},stepsOpen:false,feedback:this.growth?.stage>growthBefore?this.growth.message:r.complete,status:''})
       this.playEffect(r.id)
     }}catch(_){this.setData({status:'未能保存完成状态。'})}
   },

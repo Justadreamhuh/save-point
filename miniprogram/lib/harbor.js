@@ -3,6 +3,7 @@
 const Orbit=require('./orbit')
 const Visits=require('./visits')
 const Life=require('./island-life')
+const Growth=require('./growth')
 const W=480,H=331
 const S=480/664
 const layers={
@@ -120,10 +121,10 @@ function smallGifts(c,state,placeSpot){
     disk(c,x,y-9,2.8,'#fff2ba')
   }
 }
-function frame(c,state,view,objects,flash,assets={},zoom=0,decorating=false,placeSpot='',district='',quiet=false,daily=null){
+function frame(c,state,view,objects,flash,assets={},zoom=0,decorating=false,placeSpot='',district='',quiet=false,daily=null,growth=0){
   c.fillStyle='#efdcad';c.fillRect(0,0,W,H)
   const wide=clamp(zoom),blend=zstep(wide)
-  const orbit=blend>0?Orbit.frame(c,state,view,objects,flash,{featured:daily?.locationId,phase:daily?.phase??1}):[]
+  const orbit=blend>0?Orbit.frame(c,state,view,objects,flash,{featured:daily?.locationId,phase:daily?.phase??1,growth}):[]
   if(blend>=.999)return orbit
   if(!assets.base)return []
   const scale=1-.25*wide,dx=(W-W*scale)*.5,dy=(H-H*scale)*.52,dots=[]
@@ -136,6 +137,7 @@ function frame(c,state,view,objects,flash,assets={},zoom=0,decorating=false,plac
       c.fillStyle=warm;c.fillRect(0,0,W,H)
       for(let i=0;i<7;i++)disk(c,98+32*i,96+((i*27)%83),1.7,'#fff1bf')
     }
+    if(district==='orchard')Growth.draw(c,growth,'orchard')
     if(daily?.locationId===district){
       const light=daily.effect==='sunlight'||daily.effect==='moonlight'
       const spot=light&&district==='studio'?[W*.30,H*.35]:[x,y-9]
@@ -171,6 +173,7 @@ function frame(c,state,view,objects,flash,assets={},zoom=0,decorating=false,plac
     dots.push({id:'prop',x:props[0][0],y:props[0][1],r:12})
   }
   if(objects.length)dots.push(...pins(c,objects))
+  Growth.draw(c,growth,'harbor')
   smallGifts(c,state,placeSpot)
   weather(c,state.weather)
   if(daily)Life.draw(c,daily,dailyAnchors[daily.locationId],daily.phase)

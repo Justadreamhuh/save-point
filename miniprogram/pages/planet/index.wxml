@@ -22,8 +22,15 @@
       <button class="quiet small lens-label" bindtap="openMap" aria-label="看星球地图">全景</button>
       <button wx:if="{{!decorating && !isDemo}}" class="quiet small arrange-link" bindtap="arrange">布置</button>
     </view>
-    <view wx:if="{{district || wide}}" class="map-cue">
-      <button wx:if="{{district}}" class="icon-button map-home" bindtap="homePlace" aria-label="回晚风港"><image class="control-icon" src="/assets/icons/home.png" mode="aspectFit" /></button>
+    <view wx:if="{{!decorating && !isDemo}}" class="quick-places" aria-label="快速切换场景">
+      <button class="place-button {{!district && !wide ? 'place-selected' : ''}}" bindtap="homePlace" aria-label="快切晚风港" aria-pressed="{{!district && !wide}}">
+        <image class="control-icon" src="/assets/icons/home.png" mode="aspectFit" /><text>港湾</text>
+      </button>
+      <button wx:for="{{places}}" wx:key="id" class="place-button {{district === item.id && !wide ? 'place-selected' : ''}}" data-id="{{item.id}}" bindtap="visitPlace" aria-label="{{'快切' + item.title}}" aria-pressed="{{district === item.id && !wide}}">
+        <image class="control-icon" src="/assets/icons/{{item.id}}.png" mode="aspectFit" /><text>{{item.title}}</text>
+      </button>
+    </view>
+    <view wx:if="{{wide}}" class="map-cue">
       <text wx:if="{{wide}}" class="map-hint">点地标进入</text>
       <button wx:if="{{wide}}" class="quiet small map-access" bindtap="mapMenu" aria-label="地点列表">地点</button>
     </view>

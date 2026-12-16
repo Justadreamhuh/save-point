@@ -179,3 +179,7 @@ page{background:#f7f7f2;color:#25332e}
 .daily-story{color:#5e6c5b;font-size:21rpx;margin-top:4rpx}
 .daily-replay{flex:0 0 auto;font-size:32rpx;color:#557566;padding-right:3rpx}
 .next-action{width:100%;margin-top:6rpx;padding:0 4rpx;text-align:left}
+.quick-places{display:flex;justify-content:space-around;border-top:1px solid #e2e9db;background:#f8faf2}
+.quick-places .place-button{display:flex;align-items:center;justify-content:center;gap:5rpx;flex:1;min-height:70rpx;padding:0 2rpx;font-size:23rpx;font-weight:560;color:#486957}
+.quick-places .control-icon{width:30rpx;height:30rpx}
+.quick-places .place-selected{background:#e2ebdb;color:#294a3b}
