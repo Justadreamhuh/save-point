@@ -1,5 +1,6 @@
 const M=require('../../lib/world')
 const G=require('../../lib/planet')
+const H=require('../../lib/harbor')
 const J=require('../../lib/journal')
 const legacy=require('../../lib/storage')
 const weather=[{id:'sun',title:'晴'},{id:'cloud',title:'阴'},{id:'rain',title:'雨'}]
@@ -38,11 +39,22 @@ Page({
         if(this.data.panel||generation!==(this.worldGeneration||0)||!r||!r.node||!r.width||!r.height)return
         try{
           const scale=Math.min(2,wx.getWindowInfo?wx.getWindowInfo().pixelRatio:1)||1
-          this.canvas=r.node;this.rect=r;this.minTap=22*G.W/r.width;this.rectScroll=this.scroll||0;this.ctx=r.node.getContext('2d')
+          this.canvas=r.node;this.rect=r;this.minTap=22*H.W/r.width;this.rectScroll=this.scroll||0;this.ctx=r.node.getContext('2d')
           this.canvas.width=Math.round(r.width*scale);this.canvas.height=Math.round(r.height*scale)
-          this.ctx.scale(this.canvas.width/G.W,this.canvas.height/G.H)
-          this.paint()
-          this.setData({cameraReady:true})
+          this.ctx.scale(this.canvas.width/H.W,this.canvas.height/H.H)
+          if(this.textureCanvas===this.canvas&&this.textures?.base){
+            this.paint();this.setData({cameraReady:true});return
+          }
+          this.textureCanvas=this.canvas
+          this.textures=H.images(r.node,(loaded,key)=>{
+            if(this.data.panel||this.canvas!==r.node||generation!==(this.worldGeneration||0))return
+            this.textures=loaded
+            if(loaded.base){this.paint();if(!this.data.cameraReady)this.setData({cameraReady:true})}
+            else if(key==='error')this.setData({cameraReady:false})
+          })
+          if(this.textures.base){this.paint();this.setData({cameraReady:true})}
+          // Some mocks don't supply Canvas.Image; native always uses poster fallback.
+          else if(typeof r.node.createImage!=='function')this.setData({cameraReady:true})
         }catch(_){this.ctx=null}
       })
     }catch(_){}
@@ -51,7 +63,7 @@ Page({
     const was=!!this.data.panel, now=!!patch.panel, changed=patch.panel!==this.data.panel
     if(was!==now){
       this.worldGeneration=(this.worldGeneration||0)+1
-      this.ctx=null;this.rect=null;this.dots=[];this.drag=null
+      this.ctx=null;this.rect=null;this.dots=[];this.drag=null;this.canvas=null;this.textureCanvas=null;this.textures=null
       patch={...patch,cameraReady:false}
     }
     this.setData(patch,()=>{
@@ -74,7 +86,7 @@ Page({
     this.setData({objects,all:w.entries.map(e=>({...e,objectName:byId.get(e.object)||''})),carry:this.sample?null:M.carry(w,key),weatherNow:w.weather,prop:w.prop,stamp:key.replace(/-/g,'.'),isDemo:!!this.sample,pendingEvent:this.sample?'':next.pending||'',openStep:this.sample||!step?null:{day:next.step,text:step.nextStep}})
     this.paint()
   },
-  paint(){if(this.ctx){try{this.dots=G.frame(this.ctx,this.current(),this.view,this.drawObjects||[],this.flash,null,this.zoom??0)}catch(_){this.ctx=null;this.setData({cameraReady:false})}}},
+  paint(){if(this.ctx){try{this.dots=H.frame(this.ctx,this.current(),this.view,this.drawObjects||[],this.flash,this.textures||{},this.zoom??0,!!this.decorDraft)}catch(_){this.ctx=null;this.setData({cameraReady:false})}}},
   commit(next,fail='保存失败，原来的存档还在。'){
     if(this.data.readError||this.sample){this.setData({status:'目前不能写入。'});return false}
     try{this.book=M.write(wx,next)}catch(err){this.setData({status:err.message==='LIMIT'?'本地容量快满了。请先备份，腾出存档空间后再试。':fail});return false}
@@ -159,7 +171,11 @@ Page({
   },
   toggleZoom(){
     if(this.data.panel)return
-    const current=this.zoom||0,to=current>=.55?0:1,start=Date.now()
+    const current=this.zoom||0,to=current>=.55?0:1
+    this.zoomTo(to)
+  },
+  zoomTo(to){
+    const current=this.zoom||0,start=Date.now()
     clearTimeout(this.spin);this.spin=null
     if(this.data.reducing){this.setZoom(to);return}
     const frame=()=>{
@@ -203,10 +219,11 @@ Page({
     if(moved){if(!this.sample&&!this.data.readError&&!this.decorDraft)try{this.book=M.write(wx,{...this.book,view:this.view})}catch(_){};return}
     const t=e.changedTouches[0], r=this.rect
     if(!t||!r)return
-    const x=(t.clientX-r.left)*G.W/r.width,y=(t.clientY-r.top+(this.scroll||0)-(this.rectScroll||0))*G.H/r.height
+    const x=(t.clientX-r.left)*H.W/r.width,y=(t.clientY-r.top+(this.scroll||0)-(this.rectScroll||0))*H.H/r.height
     const dot=[...(this.dots||[])].reverse().filter(p=>Math.hypot(p.x-x,p.y-y)<Math.max(this.minTap||26,p.r)).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0]
     if(this.decorDraft)return
-    if(dot?.id?.startsWith('event-')){
+    if(dot?.id==='harbor'){this.view=homeView.slice();this.zoomTo(0)}
+    else if(dot?.id?.startsWith('event-')){
       const pick=dot.id.slice(6), day=Object.keys(this.book.eventDays).sort().reverse().find(k=>this.book.eventDays[k].pick===pick)
       if(day)this.calendar(day)
     }else if(dot?.id==='prop')this.arrange()
@@ -332,7 +349,7 @@ Page({
   arrange(){
     if(this.sample||this.data.readError||this.decorDraft)return
     clearTimeout(this.spin);this.spin=null;this.flash=null
-    this.decorView=this.view.slice()
+    this.decorView=this.view.slice();this.decorZoom=this.zoom||0
     this.decorDraft={prop:this.book.prop,weather:this.book.weather}
     const [,b]=G.position('prop')
     this.view=[-b,.12];this.setZoom(0)
@@ -357,7 +374,7 @@ Page({
   },
   endDecor(saved){
     this.decorDraft=null;this.flash=null
-    if(!saved)this.view=this.decorView.slice()
+    if(!saved){this.view=this.decorView.slice();this.setZoom(this.decorZoom||0)}
     this.decorView=null
     this.setData({decorating:false,status:'',...(saved?{feedback:'布置已保存'}:{})},()=>this.mountWorld())
     this.update()

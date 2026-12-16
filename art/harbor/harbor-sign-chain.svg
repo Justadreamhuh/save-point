@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="48 22 664 458" width="664" height="458"><defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#f5dfaf"/><stop offset="1" stop-color="#e6e9c8"/></linearGradient><linearGradient id="water" x2="0" y2="1"><stop stop-color="#9fbcb0"/><stop offset="1" stop-color="#579e9b"/></linearGradient>
+ <linearGradient id="grass" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#c4c986"/><stop offset="1" stop-color="#8fa96d"/></linearGradient>
+ <linearGradient id="cliff" x2="0" y2="1"><stop stop-color="#989166"/><stop offset="1" stop-color="#6f7958"/></linearGradient>
+ <linearGradient id="wall" x2="0" y2="1"><stop stop-color="#ffe6af"/><stop offset="1" stop-color="#e7bf8b"/></linearGradient>
+ <linearGradient id="roof" x2="0" y2="1"><stop stop-color="#bb684d"/><stop offset="1" stop-color="#964e42"/></linearGradient>
+ <radialGradient id="halo"><stop stop-color="#fff29c" stop-opacity=".85"/><stop offset="1" stop-color="#ffdc74" stop-opacity="0"/></radialGradient>
+ <filter id="glow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur in="SourceAlpha" stdDeviation="3" result="blur"/><feFlood flood-color="#ffd96a"/><feComposite in2="blur" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <g id="cypress"><ellipse cx="3" cy="3" rx="20" ry="5" fill="#465b47" opacity=".26"/><path d="M-1 3v-31" stroke="#7c6242" stroke-width="4"/><path d="M0-65Q-10-66-17-37Q-25-15 0-15Q24-17 17-37Q10-65 0-65Z" fill="#587c5e"/><path d="M0-65Q-10-66-17-37Q-17-23-5-23Q7-37 6-53Z" fill="#78976a"/></g>
+ <g id="orchard"><ellipse cx="10" cy="0" rx="31" ry="7" fill="#53624a" opacity=".28"/><path d="M0 0v-52m0 21-16-13m16 5 14-10" stroke="#7c644a" stroke-width="5" stroke-linecap="round"/><path d="M-27-36q-14-18 4-27q4-19 25-16q18-1 21 13q16 3 16 17q4 15-15 19q-13 13-28 5q-16 6-23-11Z" fill="#66855c"/><path d="M-24-39q-13-12 1-24q4-19 25-16q12 0 16 7q-22 4-24 25q-9 2-18 8Z" fill="#8ca16b"/><g fill="#cb8b50"><circle cx="-14" cy="-51" r="4"/><circle cx="9" cy="-61" r="4"/><circle cx="19" cy="-43" r="4"/></g><g fill="#f1b676"><circle cx="-15" cy="-52" r="1.7"/><circle cx="8" cy="-62" r="1.7"/></g></g>
+ <g id="tuft"><path d="M-5 0l-3-5M0 0l-1-8M4 0l4-5" fill="none" stroke="#607e52" stroke-width="1.6" stroke-linecap="round"/></g>
+ <g id="reed"><path d="M0 0q-1-10-8-17M2 0q0-17 6-25M6 0q4-11 11-15" stroke="#677f55" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M7-22l3-6m-18 13-2-4" stroke="#9b764c" stroke-width="3" stroke-linecap="round"/></g>
+ <g id="stone"><path d="M-14 2q-4-7 5-14l18-1 8 7-3 8Z" fill="#899b87"/><path d="M-14 2q-4-7 5-14l18-1 8 7-15 2Z" fill="#aeb8a0"/></g>
+</defs><g class="chain" id="signChain"><path d="M377 377q20-20 49-22q14-1 25-3" fill="none" stroke="#fff0a3" stroke-width="3" stroke-dasharray="75" stroke-linecap="round"/></g></svg>

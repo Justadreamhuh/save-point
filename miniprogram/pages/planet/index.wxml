@@ -3,13 +3,12 @@
     <view class="wordmark"><image src="/assets/bunny.png" class="mark" mode="aspectFit" /><text>SAVE POINT</text></view>
     <button wx:if="{{decorating}}" class="quiet small gear" bindtap="cancelDecor">取消布置</button><button wx:else class="quiet small gear" bindtap="menu" aria-label="设置">设置</button>
   </view>
-  <view class="intro">
-    <view class="hero-title">{{decorating ? '布置窗边' : '我的星球'}}</view>
-  </view>
+  <view wx:if="{{decorating}}" class="intro"><view class="hero-title">布置窗边</view></view>
   <view class="frame">
     <view class="viewport">
-      <view class="fallback {{cameraReady ? 'fallback-hidden' : ''}}">星球暂时打不开，你仍然可以记录和回看。</view>
-      <canvas id="world" type="2d" class="world" disable-scroll="{{true}}" bindtouchstart="touchStart" catchtouchmove="touchMove" bindtouchend="touchEnd" bindtouchcancel="cancelTouch"></canvas>
+      <image class="harbor-poster {{cameraReady ? 'fallback-hidden' : ''}}" src="/assets/harbor/harbor-base.png" mode="aspectFill" aria-label="晚风港" />
+      <text class="harbor-title {{cameraReady ? 'fallback-hidden' : ''}}">晚风港</text>
+      <canvas id="world" type="2d" class="world {{cameraReady ? 'world-ready' : 'world-loading'}}" aria-label="{{wide ? '星球全景' : '晚风港近景'}}" disable-scroll="{{true}}" bindtouchstart="touchStart" catchtouchmove="touchMove" bindtouchend="touchEnd" bindtouchcancel="cancelTouch"></canvas>
     </view>
     <view class="frame-foot"><button wx:if="{{cameraReady}}" class="quiet small" bindtap="toggleZoom">{{wide ? '拉近' : '看全景'}}</button><text wx:if="{{feedback}}" class="scene-feedback" aria-live="polite">{{feedback}}</text><button wx:if="{{!decorating && !isDemo}}" class="quiet small" bindtap="arrange">布置</button></view>
   </view>
@@ -97,7 +96,7 @@
     <view wx:elif="{{panel === 'event'}}">
       <view class="event-deck">
         <button wx:for="{{eventCards}}" wx:key="id" class="event-card event-{{item.id}}" data-id="{{item.id}}" bindtap="chooseEvent">
-          <text class="event-glyph">{{item.glyph}}</text><text class="event-title">{{item.title}}</text><text class="event-scene">{{item.detail}}</text><text class="event-suggest">{{item.suggest}}</text>
+          <image class="event-icon" src="{{item.icon}}" mode="aspectFit" /><text class="event-title">{{item.title}}</text><text class="event-scene">{{item.detail}}</text><text class="event-suggest">{{item.suggest}}</text>
         </button>
       </view>
       <button class="quiet later" bindtap="close">稍后再选</button>

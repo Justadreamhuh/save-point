@@ -113,3 +113,14 @@ page{background:#f7f7f2;color:#25332e}
 .event-buttons{display:flex;align-items:center;gap:14rpx;padding-top:3rpx}
 .event-buttons .primary{min-height:68rpx;font-size:26rpx;border-radius:16rpx}
 .event-buttons .quiet{min-height:70rpx}
+
+/* Same 664×458 viewport and scene composition as the accepted harbor study. */
+.planet-app:not(.panel-page){padding-left:18rpx;padding-right:18rpx}
+.masthead{margin-bottom:9rpx;padding:0 7rpx}
+.viewport,.decorating .viewport{height:0;padding-bottom:68.9759%;background:#efdcad}
+.harbor-poster{position:absolute;inset:0;width:100%;height:100%;display:block}
+.harbor-poster.fallback-hidden{display:none}
+.harbor-title{position:absolute;top:7%;left:4.6%;font-size:44rpx;line-height:1.1;font-weight:700;color:#28433b;pointer-events:none}
+.world-loading{opacity:0}
+.frame{background:#faf5e8;border-radius:25rpx}
+.event-icon{position:absolute;left:17rpx;top:20rpx;width:48rpx;height:42rpx}

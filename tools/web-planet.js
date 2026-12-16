@@ -72,13 +72,21 @@ const wx={
     file.click()
   }
 }
+const touches=new Map()
 const events=new Map([['bindinput','input'],['bindtap','click'],['bindtouchstart','pointerdown'],['catchtouchmove','pointermove'],['bindtouchend','pointerup'],['bindtouchcancel','pointercancel']])
 function invoke(node,e,key){
   if(key==='click'&&node._actions[key]==='$back'){wx.navigateBack();return}
   const point={clientX:e.clientX,clientY:e.clientY}
-  if(key==='pointerdown'){const r=node.getBoundingClientRect();app.rect={...app.rect,top:r.top,left:r.left};app.rectScroll=app.scroll=window.scrollY;node.setPointerCapture(e.pointerId)}
-  if(key==='pointermove'&&!node.hasPointerCapture(e.pointerId))return
-  app[node._actions[key]]({detail:{value:e.target.value},currentTarget:node,touches:key==='pointerup'?[]:[point],changedTouches:[point]})
+  if(key==='pointerdown'){
+    const r=node.getBoundingClientRect();app.rect={...app.rect,top:r.top,left:r.left};app.rectScroll=app.scroll=window.scrollY
+    node.setPointerCapture(e.pointerId);touches.set(e.pointerId,point)
+  }
+  if(key==='pointermove'){
+    if(!node.hasPointerCapture(e.pointerId))return
+    touches.set(e.pointerId,point)
+  }
+  if(key==='pointerup'||key==='pointercancel')touches.delete(e.pointerId)
+  app[node._actions[key]]({detail:{value:e.target.value},currentTarget:node,touches:[...touches.values()],changedTouches:[point]})
 }
 function repaint(){
   queued=false
@@ -87,6 +95,10 @@ function repaint(){
   function append(value){parent.append(document.createTextNode(String(value)))}
   function element(tag,attrs,children){
     const node=el(({image:'img',view:'div',text:'span'})[tag]||tag);node._actions={}
+    if(tag==='canvas')node.createImage=()=>{
+      const image=new Image(),prop=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src')
+      Object.defineProperty(image,'src',{set(value){prop.set.call(this,sceneAssets[value]||value)},get(){return prop.get.call(this)}});return image
+    }
     for(const [name,value] of Object.entries(attrs)){
       if(events.has(name)){
         const evt=events.get(name)
@@ -94,7 +106,7 @@ function repaint(){
         node.addEventListener(evt,e=>invoke(node,e,evt))
       }else if(name==='disabled')node.disabled=!!value
       else if(name==='value')node.value=value
-      else if(name==='src')node.src=rabbit
+      else if(name==='src')node.src=sceneAssets[value]||rabbit
       else if(/^data-|^aria-/.test(name)||['id','style','class','maxlength','placeholder','role'].includes(name))node.setAttribute(name,value)
     }
     parent.append(node);const old=parent;parent=node;children();parent=old
@@ -111,12 +123,11 @@ function repaint(){
       if(!x){a.append(y);continue}
       if(x.nodeName!==y.nodeName||x.nodeType===1&&(x.id!==y.id||x.dataset.field!==y.dataset.field||Object.keys(x._actions).join()!==Object.keys(y._actions).join())){x.replaceWith(y);continue}
       if(x.nodeType===3){if(x.nodeValue!==y.nodeValue)x.nodeValue=y.nodeValue;continue}
-      if(x.tagName==='CANVAS')continue
       x._actions=y._actions
-      for(const attr of Array.from(x.attributes))if(!y.hasAttribute(attr.name))x.removeAttribute(attr.name)
+      for(const attr of Array.from(x.attributes))if(!y.hasAttribute(attr.name)&&!(x.tagName==='CANVAS'&&['width','height'].includes(attr.name)))x.removeAttribute(attr.name)
       for(const attr of y.attributes)if(x.getAttribute(attr.name)!==attr.value)x.setAttribute(attr.name,attr.value)
       if(x.dataset.field&&x.value!==y.value)x.value=y.value
-      sync(x,y)
+      if(x.tagName!=='CANVAS')sync(x,y)
     }
   }
   sync(root,out)
