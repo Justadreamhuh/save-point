@@ -2,6 +2,7 @@
 // transparent layers for the chosen event. It is not a magnified globe.
 const Orbit=require('./orbit')
 const Visits=require('./visits')
+const Life=require('./island-life')
 const W=480,H=331
 const S=480/664
 const layers={
@@ -99,6 +100,7 @@ function pins(c,objects){
   })
   return dots
 }
+const dailyAnchors={pier:coord(395,411),orchard:coord(522,245),studio:coord(290,293)}
 const locations={pier:coord(352,399),orchard:coord(501,274),studio:coord(309,322)}
 const placeIds={码头:'pier',果园:'orchard',工作室:'studio'}
 function smallGifts(c,state,placeSpot){
@@ -118,10 +120,10 @@ function smallGifts(c,state,placeSpot){
     disk(c,x,y-9,2.8,'#fff2ba')
   }
 }
-function frame(c,state,view,objects,flash,assets={},zoom=0,decorating=false,placeSpot='',district='',quiet=false){
+function frame(c,state,view,objects,flash,assets={},zoom=0,decorating=false,placeSpot='',district='',quiet=false,daily=null){
   c.fillStyle='#efdcad';c.fillRect(0,0,W,H)
   const wide=clamp(zoom),blend=zstep(wide)
-  const orbit=blend>0?Orbit.frame(c,state,view,objects,flash):[]
+  const orbit=blend>0?Orbit.frame(c,state,view,objects,flash,{featured:daily?.locationId,phase:daily?.phase??1}):[]
   if(blend>=.999)return orbit
   if(!assets.base)return []
   const scale=1-.25*wide,dx=(W-W*scale)*.5,dy=(H-H*scale)*.52,dots=[]
@@ -133,6 +135,11 @@ function frame(c,state,view,objects,flash,assets={},zoom=0,decorating=false,plac
       const warm=c.createLinearGradient(0,0,W,H);warm.addColorStop(0,'#ffecaa54');warm.addColorStop(1,'#fff4b80b')
       c.fillStyle=warm;c.fillRect(0,0,W,H)
       for(let i=0;i<7;i++)disk(c,98+32*i,96+((i*27)%83),1.7,'#fff1bf')
+    }
+    if(daily?.locationId===district){
+      const light=daily.effect==='sunlight'||daily.effect==='moonlight'
+      const spot=light&&district==='studio'?[W*.30,H*.35]:[x,y-9]
+      Life.draw(c,daily,spot,daily.phase,true)
     }
     const glow=c.createLinearGradient(0,0,0,72);glow.addColorStop(0,place.ink==='#355443'?'#f6efbdbb':'#234636be');glow.addColorStop(1,'#28453900')
     c.fillStyle=glow;c.fillRect(0,0,W,72);c.fillStyle=place.ink;c.font='700 30px sans-serif';c.fillText(place.title,22,51)
@@ -166,6 +173,7 @@ function frame(c,state,view,objects,flash,assets={},zoom=0,decorating=false,plac
   if(objects.length)dots.push(...pins(c,objects))
   smallGifts(c,state,placeSpot)
   weather(c,state.weather)
+  if(daily)Life.draw(c,daily,dailyAnchors[daily.locationId],daily.phase)
   if(active)signal(c,assets,active.id,active.progress)
   if(typeof flash==='string'&&flash!=='prop'){
     const pin=dots.find(o=>o.id===flash)

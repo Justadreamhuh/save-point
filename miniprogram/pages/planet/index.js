@@ -8,7 +8,7 @@ const legacy=require('../../lib/storage')
 const weather=[{id:'sun',title:'晴'},{id:'cloud',title:'阴'},{id:'rain',title:'雨'}]
 const kinds=Object.keys(M.names).map(id=>({id,title:M.names[id]}))
 const titles={light:'窗台亮了',record:'多了一张唱片',carry:'已经夹好纸条',path:'草坡小路接通了'}
-const prompts=['哪一刻稍微松了一口气？','有没有哪件事，比上次顺了一点？','有哪件小事，想让明天的你记住？','如果把今天留成一张照片，会是哪一幕？']
+const DAILY_VIEW='sp.harbor.life.first-date'
 const places=[
   {id:'pier',title:'码头',detail:'可以看看潮水，也可以回看以前的记录。'},
   {id:'orchard',title:'果园',detail:'风会把叶子吹到小路上。这里没什么要做的。'},
@@ -22,7 +22,7 @@ function summary(e,o){return e.flag==='milestone'?'「'+o.name+'」到了一个�
 Page({
   data:{top:32,panel:'',decorating:false,text:'',status:'',feedback:'',active:null,draftStatus:'',target:'',targetName:'',kind:'stone',picking:false,did:false,milestone:false,
     objects:[],all:[],today:[],carry:null,routes:[],choice:null,choiceText:'',reviewAll:false,proof:'',headline:'',weather,weatherNow:'sun',kinds,props:[{id:'lamp',title:'台灯'},{id:'radio',title:'收音机'}],prop:'lamp',
-    cameraReady:false,wide:false,district:'',quietOrchard:false,prompt:prompts[0],recentProgress:null,musicState:null,musicTracks:Music.tracks,zoomPercent:0,homeFocus:false,inlineCards:false,places,todayVisit:null,visitOpen:false,activePlace:null,pendingEvent:'',eventDate:'',eventCards:[],eventResult:null,stepsOpen:false,stepDraft:'',stepSaved:false,editing:'',isDemo:false,readError:false,stamp:'',nameDraft:'',moveId:'',reducing:false,choiceLogs:[]},
+    cameraReady:false,wide:false,district:'',quietOrchard:false,recentProgress:null,musicState:null,musicTracks:Music.tracks,zoomPercent:0,homeFocus:false,inlineCards:false,places,todayVisit:null,visitOpen:false,activePlace:null,pendingEvent:'',eventDate:'',eventCards:[],eventResult:null,stepsOpen:false,stepDraft:'',stepSaved:false,editing:'',isDemo:false,readError:false,stamp:'',nameDraft:'',moveId:'',reducing:false,choiceLogs:[]},
   onLoad(){
     let top=32
     try{const menu=wx.getMenuButtonBoundingClientRect();if(menu.top>0)top=menu.top+menu.height+10}catch(_){}
@@ -55,16 +55,16 @@ Page({
           this.canvas.width=Math.round(r.width*scale);this.canvas.height=Math.round(r.height*scale)
           this.ctx.scale(this.canvas.width/H.W,this.canvas.height/H.H)
           if(this.textureCanvas===this.canvas&&this.textures?.base){
-            this.paint();this.setData({cameraReady:true});return
+            this.paint();this.setData({cameraReady:true},()=>this.autoLife());return
           }
           this.textureCanvas=this.canvas
           this.textures=H.images(r.node,(loaded,key)=>{
             if(this.data.panel||this.canvas!==r.node||generation!==(this.worldGeneration||0))return
             this.textures=loaded
-            if(loaded.base){this.paint();if(!this.data.cameraReady)this.setData({cameraReady:true})}
+            if(loaded.base){this.paint();if(!this.data.cameraReady)this.setData({cameraReady:true},()=>this.autoLife())}
             else if(key==='error')this.setData({cameraReady:false})
           })
-          if(this.textures.base){this.paint();this.setData({cameraReady:true})}
+          if(this.textures.base){this.paint();this.setData({cameraReady:true},()=>this.autoLife())}
           // Some mocks don't supply Canvas.Image; native always uses poster fallback.
           else if(typeof r.node.createImage!=='function')this.setData({cameraReady:true})
         }catch(_){this.ctx=null}
@@ -92,11 +92,11 @@ Page({
     if(!this.sample&&!this.data.readError&&!V.seen(this.book.visits,day)){
       try{this.book=M.write(wx,{...this.book,visits:V.openDay(this.book.visits,day)})}catch(_){}
     }
-    this.update()
+    this.update();this.autoLife()
     if(this.data.panel==='today')this.review()
   },
-  onHide(){clearTimeout(this.spin);this.spin=null;clearTimeout(this.effectTimer);this.effectTimer=null;this.flash=null},
-  onUnload(){clearTimeout(this.spin);clearTimeout(this.effectTimer);this.music?.sleep();wx.offAppShow?.(this.musicOn);wx.offAppHide?.(this.musicOff)},
+  onHide(){clearTimeout(this.dailyTimer);this.dailyTimer=null;this.dailyPhase=1;clearTimeout(this.spin);this.spin=null;clearTimeout(this.effectTimer);this.effectTimer=null;this.flash=null},
+  onUnload(){clearTimeout(this.dailyTimer);clearTimeout(this.spin);clearTimeout(this.effectTimer);this.music?.sleep();wx.offAppShow?.(this.musicOn);wx.offAppHide?.(this.musicOff)},
   current(){return this.sample||(this.decorDraft?{...this.book,...this.decorDraft}:this.book)},
   update(){
     const w=this.current(), objects=M.state(w), now=new Date(), key=J.dateKey(now)
@@ -108,11 +108,10 @@ Page({
     const completed=new Map(Object.values(w.eventDays).filter(r=>r.done&&r.pick==='advance').map(r=>[r.proof,r.nextStep]))
     const evidence=w.entries.find(e=>e.flag==='milestone'||e.flag==='done'||completed.has(e.id))
     const recentProgress=!this.sample&&evidence?{id:evidence.id,text:completed.get(evidence.id)||evidence.text,name:byId.get(evidence.object)||''}:null
-    const prompt=prompts[Number(key.slice(-2))%prompts.length]
-    this.setData({objects,all:w.entries.map(e=>({...e,objectName:byId.get(e.object)||''})),carry:this.sample?null:M.carry(w,key),weatherNow:w.weather,prop:w.prop,stamp:key.replace(/-/g,'.'),isDemo:!!this.sample,pendingEvent:this.sample?'':next.pending||'',openStep:this.sample||!step?null:{day:next.step,text:step.nextStep},todayVisit:this.sample?null:V.seen(w.visits,key),recentProgress,prompt})
+    this.setData({objects,all:w.entries.map(e=>({...e,objectName:byId.get(e.object)||''})),carry:this.sample?null:M.carry(w,key),weatherNow:w.weather,prop:w.prop,stamp:key.replace(/-/g,'.'),isDemo:!!this.sample,pendingEvent:this.sample?'':next.pending||'',openStep:this.sample||!step?null:{day:next.step,text:step.nextStep},todayVisit:this.sample?null:V.seen(w.visits,key),recentProgress})
     this.paint()
   },
-  paint(){if(this.ctx){try{this.dots=H.frame(this.ctx,this.current(),this.view,this.drawObjects||[],this.flash,this.textures||{},this.zoom??0,!!this.decorDraft,this.placeSpot,this.data.district,this.data.quietOrchard)}catch(_){this.ctx=null;this.setData({cameraReady:false})}}},
+  paint(){if(this.ctx){try{this.dots=H.frame(this.ctx,this.current(),this.view,this.drawObjects||[],this.flash,this.textures||{},this.zoom??0,!!this.decorDraft,this.placeSpot,this.data.district,this.data.quietOrchard,this.data.todayVisit?{...this.data.todayVisit,phase:this.dailyPhase??1}:null)}catch(_){this.ctx=null;this.setData({cameraReady:false})}}},
   commit(next,fail='保存失败，原来的存档还在。'){
     if(this.data.readError||this.sample){this.setData({status:'目前不能写入。'});return false}
     try{this.book=M.write(wx,next)}catch(err){this.setData({status:err.message==='LIMIT'?'本地容量快满了。请先备份，腾出存档空间后再试。':fail});return false}
@@ -207,6 +206,35 @@ Page({
   },
   slideZoom(e){clearTimeout(this.spin);this.spin=null;this.setZoom(Number(e.detail.value)/100)},
   endZoom(e){clearTimeout(this.spin);this.spin=null;this.setZoom(Number(e.detail.value)/100)},
+  autoLife(){
+    const day=this.data.todayVisit
+    if(!this.textures?.base||!day||this.data.panel||this.data.decorating||this.data.isDemo||this.firstLife===day.date)return
+    let seen=''
+    try{seen=wx.getStorageSync(DAILY_VIEW)}catch(_){}
+    this.firstLife=day.date
+    if(seen===day.date)return
+    try{wx.setStorageSync(DAILY_VIEW,day.date)}catch(_){}
+    this.playLife()
+  },
+  playLife(){
+    clearTimeout(this.dailyTimer)
+    this.dailyTimer=null
+    if(!this.data.todayVisit||this.data.reducing){this.dailyPhase=1;this.paint();return}
+    const start=Date.now()
+    const step=()=>{
+      this.dailyPhase=Math.min(1,(Date.now()-start)/2200)
+      this.paint()
+      if(this.dailyPhase<1)this.dailyTimer=setTimeout(step,38)
+      else this.dailyTimer=null
+    }
+    step()
+  },
+  openMap(){this.zoomTo(1)},
+  goNear(){this.zoomTo(0)},
+  mapMenu(){
+    if(!wx.showActionSheet)return
+    wx.showActionSheet({itemList:places.map(p=>p.title),success:({tapIndex})=>{if(places[tapIndex])this.visitPlace(places[tapIndex].id)}})
+  },
   toggleZoom(){
     if(this.data.panel)return
     const current=this.zoom||0,to=current>=.55?0:1
@@ -260,7 +288,8 @@ Page({
     const x=(t.clientX-r.left)*H.W/r.width,y=(t.clientY-r.top+(this.scroll||0)-(this.rectScroll||0))*H.H/r.height
     const dot=[...(this.dots||[])].reverse().filter(p=>Math.hypot(p.x-x,p.y-y)<Math.max(this.minTap||26,p.r)).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0]
     if(this.decorDraft)return
-    if(dot?.id==='district-action')this.actDistrict()
+    if(dot?.id?.startsWith('map-'))this.visitPlace(dot.id.slice(4))
+    else if(dot?.id==='district-action')this.actDistrict()
     else if(dot?.id?.startsWith('place-'))this.visitPlace(dot.id.slice(6))
     else if(dot?.id==='harbor'){this.view=homeView.slice();this.zoomTo(0)}
     else if(dot?.id?.startsWith('event-')){
@@ -291,15 +320,21 @@ Page({
   visitPlace(e){
     const place=places.find(p=>p.id===(typeof e==='string'?e:id(e)))
     if(!place)return
-    this.placeSpot=place.id;this.view=homeView.slice();this.zoomTo(0)
-    this.setData({activePlace:place,district:place.id,visitOpen:false,quietOrchard:false},()=>this.paint())
+    this.placeSpot=place.id
+    this.setData({activePlace:place,district:place.id,visitOpen:false,quietOrchard:false},()=>{
+      this.zoomTo(0)
+      if(this.data.todayVisit?.locationId===place.id)this.playLife();else this.paint()
+    })
     if(wx.pageScrollTo)wx.pageScrollTo({scrollTop:0,duration:140})
   },
   openVisit(){
     const daily=this.data.todayVisit,place=daily&&places.find(p=>p.title===daily.location)
     if(!daily)return
-    this.placeSpot=place?.id||'';this.view=homeView.slice();this.zoomTo(0)
-    this.setData({visitOpen:true,activePlace:null,district:place?.id||'',quietOrchard:false},()=>this.paint())
+    this.placeSpot=place?.id||''
+    this.setData({visitOpen:true,activePlace:null,district:place?.id||'',quietOrchard:false},()=>{
+      this.zoomTo(0);this.playLife()
+    })
+    if(wx.pageScrollTo)wx.pageScrollTo({scrollTop:0,duration:this.data.reducing?0:140})
   },
   closeVisit(){
     this.placeSpot=''

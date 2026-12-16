@@ -165,3 +165,17 @@ page{background:#f7f7f2;color:#25332e}
 .track-check{color:#376f51;font-size:32rpx}
 .progress-row{min-height:67rpx;padding-left:2rpx;color:#466251}
 .privacy-line{padding:5rpx 0 0;font-size:23rpx;color:#5d7062}
+.camera-bar .lens-label{min-height:62rpx;padding:0 2rpx}
+.map-cue{display:flex;align-items:center;gap:10rpx;background:#f8faf1;border-top:1px solid #e1e9dd;padding:0 11rpx;min-height:52rpx}
+.map-hint{flex:1;font-size:23rpx;color:#4e665b}
+.map-cue .map-home,.map-cue .map-access{min-height:49rpx}
+.map-cue .map-home{height:49rpx}
+.map-home .control-icon{height:31rpx;width:31rpx}
+.daily-cue{width:100%;background:#f0f2e6;border-radius:14rpx;padding:10rpx 12rpx;margin:0 0 8rpx;min-height:75rpx;gap:10rpx}
+.daily-cue .cue-icon{width:31rpx;height:31rpx}
+.daily-copy{flex:1;min-width:0}
+.daily-copy .daily-title,.daily-copy .daily-story{display:block}
+.daily-title{font-weight:630;color:#2f4d41;font-size:25rpx}
+.daily-story{color:#5e6c5b;font-size:21rpx;margin-top:4rpx}
+.daily-replay{flex:0 0 auto;font-size:32rpx;color:#557566;padding-right:3rpx}
+.next-action{width:100%;margin-top:6rpx;padding:0 4rpx;text-align:left}

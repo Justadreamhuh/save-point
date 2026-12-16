@@ -17,17 +17,15 @@
       <canvas id="world" type="2d" class="world {{cameraReady ? 'world-ready' : 'world-loading'}}" aria-label="{{wide ? '星球全景' : (activePlace ? activePlace.title : '晚风港近景')}}" disable-scroll="{{true}}" bindtouchstart="touchStart" catchtouchmove="touchMove" bindtouchend="touchEnd" bindtouchcancel="cancelTouch"></canvas>
     </view>
     <view class="frame-foot camera-bar">
-      <text class="lens-label">近景</text>
+      <button class="quiet small lens-label" bindtap="goNear">近景</button>
       <slider id="zoom" class="zoom-track" aria-label="镜头远近" min="0" max="100" step="1" value="{{zoomPercent}}" disabled="{{!cameraReady}}" block-size="17" activeColor="#50745d" backgroundColor="#d9e2d5" block-color="#50745d" bindchanging="slideZoom" bindchange="endZoom" />
-      <text class="lens-label">全景</text>
+      <button class="quiet small lens-label" bindtap="openMap" aria-label="看星球地图">全景</button>
       <button wx:if="{{!decorating && !isDemo}}" class="quiet small arrange-link" bindtap="arrange">布置</button>
     </view>
-    <view wx:if="{{!decorating && !isDemo}}" class="place-list" aria-label="地图">
-      <button class="place-button {{!district && !wide ? 'place-selected' : ''}}" bindtap="homePlace" aria-label="晚风港"><image class="control-icon" src="/assets/icons/home.png" mode="aspectFit" /></button>
-      <button wx:for="{{places}}" wx:key="id" class="place-button {{district === item.id && !wide ? 'place-selected' : ''}}" data-id="{{item.id}}" bindtap="visitPlace" aria-label="{{item.title}}">
-        <image class="control-icon" src="/assets/icons/{{item.id}}.png" mode="aspectFit" />
-        <text wx:if="{{wide || district}}">{{item.title}}</text>
-      </button>
+    <view wx:if="{{district || wide}}" class="map-cue">
+      <button wx:if="{{district}}" class="icon-button map-home" bindtap="homePlace" aria-label="回晚风港"><image class="control-icon" src="/assets/icons/home.png" mode="aspectFit" /></button>
+      <text wx:if="{{wide}}" class="map-hint">点地标进入</text>
+      <button wx:if="{{wide}}" class="quiet small map-access" bindtap="mapMenu" aria-label="地点列表">地点</button>
     </view>
   </view>
   <view wx:if="{{decorating}}" class="decor-shelf">
@@ -42,8 +40,11 @@
   </view>
   <view wx:elif="{{isDemo}}" class="actions"><button class="primary" bindtap="endDemo">回到我的星球</button></view>
   <view wx:else class="home-write" id="home-write">
-    <button wx:if="{{openStep && !eventResult}}" class="writer-cue" bindtap="showSavedStep" aria-label="接着上次"><image class="cue-icon" src="/assets/icons/next.png" mode="aspectFit" /><text>{{openStep.text}}</text></button>
-    <view wx:else class="writer-cue"><image class="cue-icon" src="/assets/icons/spark.png" mode="aspectFit" /><text>{{prompt}}</text></view>
+    <button wx:if="{{todayVisit}}" class="writer-cue daily-cue" bindtap="openVisit" aria-label="{{'重看岛上事件：' + todayVisit.title}}">
+      <image class="cue-icon" src="/assets/icons/{{todayVisit.locationId}}.png" mode="aspectFit" />
+      <view class="daily-copy"><text class="daily-title">{{todayVisit.title}}</text><text class="daily-story">{{todayVisit.story}}</text></view>
+      <text class="daily-replay" aria-hidden="true">↻</text>
+    </button>
     <textarea class="editor home-editor" data-field="entry" aria-label="记一笔" value="{{text}}" focus="{{homeFocus}}" maxlength="1200" placeholder="记一笔…" bindinput="type" bindblur="blurHome" confirm-type="done" cursor-spacing="20"></textarea>
     <view wx:if="{{(status && !eventResult) || targetName || (feedback && !text && !eventResult && !inlineCards)}}" class="home-note" aria-live="polite">{{status || (targetName ? ('放进「' + targetName + '」') : feedback)}}</view>
     <view class="actions home-actions">
@@ -75,6 +76,7 @@
   <view wx:if="{{!decorating && !isDemo && pendingEvent && !inlineCards}}" class="continuation">
     <button class="object-row" bindtap="showPending"><text>选事件卡</text><text class="row-meta">›</text></button>
   </view>
+  <button wx:if="{{!decorating && openStep && !eventResult}}" class="writer-cue next-action" bindtap="showSavedStep" aria-label="接着上次"><image class="cue-icon" src="/assets/icons/next.png" mode="aspectFit" /><text>{{openStep.text}}</text></button>
   <view wx:if="{{!decorating && eventResult}}" class="event-result" id="event-result">
     <view class="split"><text class="section-title">{{eventResult.title}}</text><button class="quiet small" bindtap="closeEventResult">关闭</button></view>
     <view wx:if="{{eventResult.done}}" class="sub">{{eventResult.complete}}</view>
@@ -93,10 +95,7 @@
     <view class="eyebrow">上次留下的纸条</view><view class="carry-text">{{carry.text}}</view>
     <view class="split"><button class="quiet" bindtap="continue">接着记</button><button class="quiet muted" bindtap="finishCarry">收好纸条</button></view>
   </view>
-  <view wx:if="{{!decorating && !isDemo && (todayVisit || activePlace)}}" class="harbor-note">
-    <button wx:if="{{todayVisit && !visitOpen && !activePlace}}" class="object-row" bindtap="openVisit">
-      <view class="story-row"><image class="cue-icon" src="/assets/icons/{{todayVisit.locationId}}.png" mode="aspectFit" /><text>{{todayVisit.title}}</text></view><text class="row-meta">›</text>
-    </button>
+  <view wx:if="{{!decorating && !isDemo && (visitOpen || activePlace)}}" class="harbor-note">
     <view wx:if="{{activePlace || visitOpen}}" class="harbor-note-body">
       <view class="split"><text class="section-title">{{activePlace ? activePlace.title : todayVisit.title}}</text><button class="icon-button" bindtap="closeVisit" aria-label="关闭"><image class="control-icon" src="/assets/icons/close.png" mode="aspectFit" /></button></view>
       <view wx:if="{{activePlace}}" class="sub">{{activePlace.detail}}</view>
