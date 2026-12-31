@@ -1,4 +1,4 @@
-const reactions=['squish','ears','blink','paws']
+const reactions=['squish','ears','blink']
 const spots=[
  [[30,29],[49,45],[71,32]],
  [[18,36],[45,26],[73,46]],
@@ -14,7 +14,7 @@ function methods(){return {
   const reaction=reactions[this.cuddles||0]
   this.cuddles=((this.cuddles||0)+1)%reactions.length
   this.setData({reaction})
-  this.petTimer=setTimeout(()=>this.setData({reaction:''}),this.data.reducing?650:reaction==='paws'?1300:960)
+  this.petTimer=setTimeout(()=>this.setData({reaction:''}),this.data.reducing?650:960)
  },
  stopPlay(){
   clearTimeout(this.petTimer);clearTimeout(this.waterTimer);clearTimeout(this.gardenTimer);clearTimeout(this.wormFlight)

@@ -18,18 +18,17 @@
            <image class="fill bun-ear-right" src="/assets/0.png"/>
           </block>
           <image wx:else class="fill" src="/assets/0.png"/>
-          <block wx:if="{{reaction==='blink'||reaction==='paws'||(reducing && reaction)}}">
+          <block wx:if="{{reaction==='blink'||(reducing && reaction)}}">
            <view class="pet-eye left-eye"/><view class="pet-eye right-eye"/>
            <view class="pet-cheek left-cheek"/><view class="pet-cheek right-cheek"/>
           </block>
-          <block wx:if="{{reaction==='paws'}}"><view class="pet-paw paw-left"/><view class="pet-paw paw-right"/></block>
          </view>
          <view class="pet-love love-{{reaction}}" wx:if="{{reaction}}"><view class="love-shape"/></view>
         </view>
        </view>
        <view class="whisper row" wx:if="{{target || prompt}}" bindtap="clearLink"><text class="ellipsis">{{target?'续写 · '+targetName:prompt}}</text> ×</view>
        <view class="post-tray row">
-        <view class="post-button" aria-role="button" aria-label="今日来信" data-id="visit" catchtap="nav"><view class="post-letter"><view class="post-flap"/><view class="post-seal"/></view></view>
+        <view class="post-button mail-home" aria-role="button" aria-label="今日来信" data-id="visit" catchtap="nav"><view class="post-letter"><view class="post-flap"/><view class="post-seal"/></view></view>
         <view class="post-button card-fan" wx:if="{{route||pending}}" aria-role="button" aria-label="{{route?(last?(route.done?'已完成的卡':route.nextStep?'查看计划':'我的卡'):'选卡'):pendingLabel}}" catchtap="resume">
          <view class="mini-card rear-card"/><view class="mini-card face-card"><view class="card-star"/></view>
          <view class="card-fresh" wx:if="{{route && !last}}"/>
@@ -50,6 +49,7 @@
       <view class="germ tier{{item.level}}" wx:for="{{garden}}" wx:key="i" wx:if="{{!turned}}" bindtap="chapter" data-id="{{item.i}}" aria-label="{{item.name}}" style="left:{{item.x}}%;top:{{item.y}}%"><view class="stem"/><view class="petals"/></view>
      </block>
    </view>
+   <view class="orbit-link growth-link" wx:if="{{scene===2}}" catchtap="growthPage">成长记录 ↗</view>
    <view class="orbit-link" wx:if="{{scene===2}}" bindtap="resetOrbit">{{turned?'回正 ↺':'拖动星球'}}</view>
    <view class="top" wx:if="{{!sheet || sheet==='arrange'}}" style="top:{{top}}px">
      <view class="brand">SAVE POINT</view>
@@ -103,7 +103,7 @@
      <view class="basket-fruits"><view wx:for="{{fruits}}" wx:key="i" wx:if="{{item.i<round}}" class="picked-apple"/></view>
     </block>
     <block wx:else>
-     <view class="rain-window" wx:if="{{rain && !reducing}}"><view wx:for="{{drops}}" wx:key="i" class="rain-line" style="left:{{item.x}}%;top:{{item.y}}%;animation-delay:-{{item.delay}}s"/></view>
+     <view class="rain-window" wx:if="{{rain && ambience==='rain' && !reducing}}"><view wx:for="{{drops}}" wx:key="i" class="rain-line" style="left:{{item.x}}%;top:{{item.y}}%;animation-delay:-{{item.delay}}s"/></view>
      <view class="lamp-halo desk-light"/>
      <view class="spot bookcase" aria-label="知识库" bindtap="library"/>
      <view class="spot turntable" bindtap="openSongs" aria-label="换音乐"/>
@@ -158,7 +158,7 @@
      <view class="row studio-audio">
        <view bindtap="openSongs" class="flex ellipsis">{{music.enabled?music.current.title:'选音乐'}}</view>
        <view class="studio-puzzle" bindtap="openSudoku">数独</view>
-       <view bindtap="toggleRain" class="{{rain?'wet':''}}">{{rain?'关闭雨声':'听雨'}}</view>
+       <view bindtap="soundPanel" class="{{rain?'wet':''}}">{{rain?ambienceName:'环境音'}}</view>
      </view>
     </block>
   </view>
@@ -200,7 +200,7 @@
    <scroll-view class="scroll" scroll-y="{{true}}" style="max-height:{{height-top-safe-(height<610?79:94)}}px">
     <view class="sudoku-content">
      <view class="row sudoku-head">
-      <view class="row levels"><view data-id="4" class="puzzle-level {{gridSize===4?'chosen':''}}" bindtap="gridSizeTap">4 × 4</view><view data-id="9" class="puzzle-level {{gridSize===9?'chosen':''}}" bindtap="gridSizeTap">9 × 9</view></view>
+      <view class="row levels"><view data-id="4" class="puzzle-level {{difficulty===4?'chosen':''}}" bindtap="gridSizeTap">4 × 4</view><view data-id="9" class="puzzle-level {{difficulty===9?'chosen':''}}" bindtap="gridSizeTap">9 × 9</view><view data-id="10" class="puzzle-level {{difficulty===10?'chosen':''}}" bindtap="gridSizeTap">困难</view><view data-id="11" class="puzzle-level {{difficulty===11?'chosen':''}}" bindtap="gridSizeTap">专家</view></view>
       <view class="puzzle-new" bindtap="gridNew">{{won?'再玩一盘':'换一题'}}</view>
      </view>
      <view class="grid-hint row {{won?'success':''}}"><image src="/assets/0.png" mode="aspectFit"/><view class="flex">{{gridHint}}</view></view>
@@ -224,7 +224,26 @@
   <view class="row bar"><view class="flex">{{title}}</view><view wx:if="{{sheet==='calendar'}}" class="mini-link" bindtap="review">回顾</view><view class="x" bindtap="dismiss" aria-label="关闭">×</view></view>
   <scroll-view scroll-y="{{true}}" enhanced="{{true}}" show-scrollbar="{{false}}" class="scroll" style="max-height:{{height-top-safe-122-(sheet==='life'?62:0)}}px">
   <view class="content">
-  <block wx:if="{{sheet==='chapter'}}">
+  <block wx:if="{{sheet==='growth'}}">
+   <view class="growth-card">
+    <image class="fill" mode="aspectFill" src="/assets/view2.jpg"/>
+    <view class="growth-text"><view class="growth-logo">SAVE POINT　 /　 {{guest?'朋友':'我'}}的星球</view>
+     <view class="growth-days">记录了 {{stats.days}} 天</view>
+    </view>
+    <view class="growth-total"><view>{{stats.plots}} 片花地</view><view>{{stats.stars}} 颗星</view><view>{{stats.count}} 种收藏</view></view>
+   </view>
+   <view class="sub">{{guest?'这是朋友分享时的成长快照。':'只分享四项统计，不含日记和心情。'}}</view>
+   <button wx:if="{{!guest}}" class="primary" open-type="share">分享给微信好友</button>
+   <button wx:else class="primary" bindtap="growthPage">看看我的星球</button>
+  </block>
+  <block wx:elif="{{sheet==='nature'}}">
+   <view class="sub">离开工作室时，声音会自动停下。</view>
+   <view class="row option" wx:for="{{sounds}}" wx:key="id" data-id="{{item.id}}" bindtap="chooseNature"><view class="flex">{{item.name}}</view>{{rain && ambience===item.id?'✓':''}}</view>
+   <view class="row option">环境音量　{{soundLevel}}%</view>
+   <slider value="{{soundLevel}}" min="0" max="100" activeColor="#80563f" block-size="18" bindchange="natureVolume"/>
+   <button class="soft" bindtap="chooseNature" data-id="off">关闭环境音</button>
+  </block>
+  <block wx:elif="{{sheet==='chapter'}}">
    <block wx:if="{{chapterInfo}}">
     <view class="skyline"><view>共记录 {{chapterInfo.total}} 天</view><view>近 {{period}} 天记了 {{chapterInfo.now}} 天　·　前 {{period}} 天记了 {{chapterInfo.prev}} 天</view></view>
     <view class="line-link" bindtap="library" data-id="{{chapterInfo.i}}">这个板块的想法　{{chapterInfo.ideas}} 条</view>
@@ -547,7 +566,7 @@
    <button class="primary" data-id="studio" bindtap="nav">去工作室</button>
   </block>
   <block wx:elif="{{sheet==='settings'}}">
-   <view class="row option" bindtap="sound"><view class="flex bold">环境音与钢琴</view><text>{{music.enabled?'开启':'静音'}}</text></view>
+   <view class="row option" bindtap="sound"><view class="flex bold">背景钢琴</view><text>{{music.enabled?'开启':'静音'}}</text></view>
    <view wx:for="{{tracks}}" wx:key="id" class="row option" data-id="{{item.id}}" bindtap="track"><view class="flex">{{item.title}}<view class="sub">{{item.artist}}</view></view>{{music.enabled && music.track===item.id?'✓':''}}</view>
    <view class="sub" wx:if="{{music.blocked}}">未能播放，请点曲名重试。</view>
    <view class="option row" bindtap="reduce"><view class="flex bold">减弱动效</view>{{reducing?'开启':'关闭'}}</view>

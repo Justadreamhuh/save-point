@@ -8,7 +8,12 @@ for(const n of [4,9]){
   assert.equal(g.given.filter(v=>!v).length,n===4?9:43)
  }
 }
-console.log('OK · 200 sudoku grids with unique solutions')
+for(const mode of [10,11])for(let k=0;k<25;k++){
+ const g=S.create(9,mode)
+ assert(S.valid(g,9,mode))
+ assert(g.given.filter(v=>!v).length>=(mode===10?49:51))
+}
+console.log('OK · 250 sudoku grids with unique solutions')
 ;(async()=>{
  const b=await chromium.launch({channel:'chrome',headless:true})
  try{
@@ -26,7 +31,7 @@ console.log('OK · 200 sudoku grids with unique solutions')
  await click('.navItem[data-id="settings"]');await tap('Notion 与 Obsidian');await tap('原版 Markdown');await click('.x')
  assert.equal(await p.locator('.card-fan').count(),0)
  await shot('home')
- for(const r of ['squish','ears','blink','paws']){
+ for(const r of ['squish','ears','blink']){
   await click('.bunny');assert.equal(await data('reaction'),r);assert.equal(await data('sheet'),'')
   if(process.env.SP_SHOTS){await wait(135);await shot(r)}
  }
@@ -36,6 +41,15 @@ console.log('OK · 200 sudoku grids with unique solutions')
  await shot('card')
  await click('.card-fan');assert.equal(await data('sheet'),'cards');await click('.x')
  await click('.post-button[data-id="visit"]');assert.equal(await data('sheet'),'visit');await click('.x')
+ await tap('星球');await shot('globe');await click('.growth-link');await wait(250);await shot('growth')
+ const shared=await p.evaluate(()=>page.onShareAppMessage({from:'button'}))
+ assert.match(shared.path,/^\/pages\/home\/index\?growth=1-\d-\d-\d+$/)
+ assert.equal(await p.evaluate(()=>page.onShareAppMessage({from:'menu'}).path),'/pages/home/index')
+ const guest=await b.newPage({viewport:{width,height}})
+ await guest.goto(pathToFileURL(path.resolve('预览.html')).href+'?'+shared.path.split('?')[1])
+ assert.equal(await guest.evaluate(()=>page.data.guest),true)
+ assert.equal(await guest.evaluate(()=>page.data.stats.days),1)
+ await guest.close();await click('.x')
  await tap('小镇');await tap('果园');await shot('garden')
  const state=await p.evaluate(()=>JSON.stringify(page.s))
  await click('.watering');await wait(415);await shot('water')
@@ -47,6 +61,13 @@ console.log('OK · 200 sudoku grids with unique solutions')
  assert.equal(await p.evaluate(()=>JSON.stringify(page.s)),state)
  await tap('记忆苹果');assert.equal(await p.locator('.watering').count(),0);await tap('结束游戏')
  await click('.way-back');await tap('工作室');await shot('studio')
+ await tap('环境音')
+ for(const sound of ['rain','fire','stream']){
+  await click('[data-click="chooseNature"][data-id="'+sound+'"]')
+  assert.equal(await data('ambience'),sound)
+  assert(await p.evaluate(()=>Math.abs(page.ambientGain.gain.value-.3)<.001))
+ }
+ await wait(220);await shot('sounds');await tap('关闭环境音');await click('.x')
  await click('.room-bun');assert.equal(await data('sheet'),'sudoku');await shot('four')
  const given=await p.evaluate(()=>page.grid.given.findIndex(Boolean))
  await click('.tile-num[data-id="'+given+'"]');await click('.num-key')
@@ -61,6 +82,11 @@ console.log('OK · 200 sudoku grids with unique solutions')
  await tap('帮填一格');await click('.x')
  await p.reload();await tap('小镇');await tap('工作室');await tap('数独')
  assert.equal(await data('gridSize'),9);assert.equal(await data('empty'),42)
+ await tap('困难');assert.equal(await data('empty'),50)
+ await tap('专家');assert((await data('empty'))>50)
+ await tap('帮填一格');const expert=await p.evaluate(()=>page.grid.values)
+ await p.reload();await tap('小镇');await tap('工作室');await tap('数独')
+ assert.equal(await data('difficulty'),11);assert.deepEqual(await p.evaluate(()=>page.grid.values),expert)
  await tap('4 × 4');assert.deepEqual(await p.evaluate(()=>page.grid.values),snap)
  for(let j=0;j<8;j++)await tap('帮填一格')
  assert.equal(await data('won'),true);await shot('win')

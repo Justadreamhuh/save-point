@@ -41,16 +41,41 @@ function countSolutions(n,grid){
  visit()
  return found
 }
-function create(n){
+const modes=[4,9,10,11]
+// Fill randomized legal digits. Unlike row/column permutations, this also changes the solution pattern.
+function randomBoard(){
+ const a=Array(81).fill(0),row=Array(9).fill(0),col=row.slice(),block=row.slice()
+ function fill(){
+  let best=-1,digits
+  for(let i=0;i<81;i++)if(!a[i]){
+   const used=row[Math.floor(i/9)]|col[i%9]|block[box(9,i)]
+   const choices=[]
+   for(let d=1;d<=9;d++)if(!(used&(1<<d)))choices.push(d)
+   if(!choices.length)return false
+   if(!digits||digits.length>choices.length){digits=choices;best=i}
+  }
+  if(best<0)return true
+  const r=Math.floor(best/9),c=best%9,b=box(9,best)
+  for(const d of shuffle(digits)){
+   const bit=1<<d
+   a[best]=d;row[r]|=bit;col[c]|=bit;block[b]|=bit
+   if(fill())return true
+   a[best]=0;row[r]^=bit;col[c]^=bit;block[b]^=bit
+  }
+  return false
+ }
+ fill();return a
+}
+function create(n,mode=n){
  const side=Math.sqrt(n),digits=shuffle(range(n).map(i=>i+1))
  const order=()=>shuffle(range(side)).reduce((arr,b)=>arr.concat(shuffle(range(side)).map(i=>b*side+i)),[])
  const rows=order(),cols=order()
- const answer=range(n*n).map(i=>{
+ const answer=n===9?randomBoard():range(n*n).map(i=>{
   const r=rows[Math.floor(i/n)]
   return digits[(r*side+Math.floor(r/side)+cols[i%n])%n]
  })
  const given=answer.slice()
- let holes=n===4?9:43
+ let holes=n===4?9:mode===11?56:mode===10?50:43
  for(const i of shuffle(range(n*n))){
   given[i]=0
   if(countSolutions(n,given)!==1)given[i]=answer[i]
@@ -58,13 +83,13 @@ function create(n){
  }
  return {n,answer,given,values:given.slice(),active:given.indexOf(0),history:[]}
 }
-function valid(g,n){
+function valid(g,n,mode=n){
  const ok=(x,max)=>Number.isInteger(x)&&x>=0&&x<=max
  const arr=a=>Array.isArray(a)&&a.length===n*n&&a.every(x=>ok(x,n))
  return g&&g.n===n&&ok(g.active,n*n-1)&&arr(g.given)&&arr(g.values)&&arr(g.answer)
   &&g.answer.every(Boolean)&&g.given.some(v=>!v)&&g.given.every((v,i)=>!v||v===g.values[i]&&v===g.answer[i])
   &&Array.isArray(g.history)&&g.history.length<=120&&g.history.every(m=>Array.isArray(m)&&ok(m[0],n*n-1)&&!g.given[m[0]]&&ok(m[1],n))
-  &&countSolutions(n,g.answer)===1&&g.given.filter(Boolean).length>=(n===4?7:38)&&countSolutions(n,g.given)===1
+  &&countSolutions(n,g.answer)===1&&g.given.filter(Boolean).length>=(n===4?7:mode===11?25:mode===10?31:38)&&countSolutions(n,g.given)===1
 }
 function cells(g){
  const {n,active,values,given}=g,side=Math.sqrt(n)
@@ -91,21 +116,22 @@ function methods(){return {
    this.puzzles={}
    try{
     const saved=wx.getStorageSync(key)
-    for(const size of [4,9])if(valid(saved[size],size))this.puzzles[size]=saved[size]
-    this.puzzles.last=saved.last===9?9:4
+    for(const size of modes)if(valid(saved[size],Math.min(size,9),size))this.puzzles[size]=saved[size]
+    this.puzzles.last=modes.includes(saved.last)?saved.last:4
    }catch(_){}
   }
   this.show('sudoku',{title:'兔兔数独'})
-  this.loadGrid(this.puzzles.last===9?9:4)
+  this.loadGrid(this.puzzles.last||4)
  },
- loadGrid(n,fresh=false){
-  if(fresh||!this.puzzles[n]){
-   let next=create(n)
-   if(this.puzzles[n]&&next.given.join()===this.puzzles[n].given.join())next=create(n)
-   this.puzzles[n]=next
+ loadGrid(mode,fresh=false){
+  const n=Math.min(mode,9)
+  if(fresh||!this.puzzles[mode]){
+   let next=create(n,mode)
+   if(this.puzzles[mode]&&next.given.join()===this.puzzles[mode].given.join())next=create(n,mode)
+   this.puzzles[mode]=next
   }
-  this.puzzles.last=n
-  this.grid=this.puzzles[n]
+  this.puzzles.last=mode
+  this.grid=this.puzzles[mode]
   this.paintGrid('',true)
  },
  paintGrid(message='',persist=false){
@@ -118,12 +144,12 @@ function methods(){return {
    try{wx.setStorageSync(key,this.puzzles);this.gridLocal=false}
    catch(_){this.gridLocal=true}
   }
-  this.setData({gridSize:n,tiles,won,empty,gridHint:text,gridLocal:!!this.gridLocal,canUndo:g.history.length>0,
+  this.setData({difficulty:this.puzzles.last,gridSize:n,tiles,won,empty,gridHint:text,gridLocal:!!this.gridLocal,canUndo:g.history.length>0,
    digits:range(n).map(i=>({v:i+1,full:g.values.filter(x=>x===i+1).length===n}))})
  },
  gridSizeTap(e){
   const n=Number(e.currentTarget.dataset.id)
-  if((n===4||n===9)&&this.grid.n!==n)this.loadGrid(n)
+  if(modes.includes(n)&&this.puzzles.last!==n)this.loadGrid(n)
  },
  gridPick(e){
   if(this.data.won)return
@@ -155,9 +181,9 @@ function methods(){return {
  },
  gridNew(){
   const g=this.grid
-  if(this.data.won||g.values.every((v,i)=>v===g.given[i]))return this.loadGrid(g.n,true)
-  wx.showModal({title:'换一道题？',content:'这一盘的进度会清空。另一种大小的棋盘会保留。',confirmText:'换题',cancelText:'接着玩',
-    success:r=>{if(r.confirm&&this.grid===g&&this.data.sheet==='sudoku')this.loadGrid(g.n,true)}})
+  if(this.data.won||g.values.every((v,i)=>v===g.given[i]))return this.loadGrid(this.puzzles.last,true)
+  wx.showModal({title:'换一道题？',content:'这一盘的进度会清空。其他难度的棋盘会保留。',confirmText:'换题',cancelText:'接着玩',
+    success:r=>{if(r.confirm&&this.grid===g&&this.data.sheet==='sudoku')this.loadGrid(this.puzzles.last,true)}})
  }
 }}
 module.exports={methods,create,valid,cells,countSolutions,put}

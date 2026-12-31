@@ -6,7 +6,7 @@ const clockKey='sp.studio.timer.1'
 const prompts=['今天有什么好吃的？','哪一刻，你松了口气？','今天看见了什么好看的颜色？','谁让你笑了一下？','今天听到了什么好听的声音？']
 const fruits=[[22,42],[39,35],[55,30],[64,44],[80,39]].map(([x,y],i)=>({x,y,i}))
 const initial={room:'',fruits,promptLine:'',sequenceHint:'摘苹果，记下好时刻',litFruit:-1,game:false,playingBack:false,round:0,
-  minutes:15,durations:[5,15,25],timerText:'15:00',timerState:'idle',rain:false,
+  minutes:15,durations:[5,15,25],timerText:'15:00',timerState:'idle',ambience:'rain',ambienceName:'细雨',soundLevel:30,sounds:[{id:'rain',name:'细雨'},{id:'fire',name:'篝火'},{id:'stream',name:'溪流'}],rain:false,
   drops:Array.from({length:26},(_,i)=>({i,x:(i*23)%97,y:(i*47)%97,delay:i*.13}))}
 const timeText=ms=>[Math.floor(ms/60000),Math.floor(ms/1000)%60].map(x=>('0'+x).slice(-2)).join(':')
 function methods(){
@@ -30,25 +30,52 @@ function methods(){
   },
   openSongs(){this.show('songs',{title:'窗边唱机'})},
   openPlans(){this.studio()},
-  toggleRain(){
-   if(this.data.rain){this.stopRain();this.setData({rain:false});return}
-   this.setData({rain:true});this.playRain()
+  soundPanel(){this.show('nature',{title:'窗边的声音'})},
+  toggleRain(){this.chooseNature({currentTarget:{dataset:{id:this.data.rain?'off':'rain'}}})},
+  chooseNature(e){
+   const sound=this.data.sounds.find(x=>x.id===id(e))
+   this.stopRain()
+   this.setData({rain:!!sound,...(sound?{ambience:sound.id,ambienceName:sound.name}:{})})
+   if(sound)this.playRain()
+  },
+  natureVolume(e){
+   const soundLevel=Math.min(100,Math.max(0,Number(e.detail.value)||0))
+   this.setData({soundLevel})
+   if(this.ambientGain)this.ambientGain.gain.value=soundLevel/100
+   try{wx.setStorageSync('sp.nature.volume',soundLevel)}catch(_){}
   },
   playRain(){
    if(this.rainContext||!this.data.rain||this.data.room!=='studio')return
    try{
-    const ctx=this.rainContext=wx.createWebAudioContext()
-    const n=ctx.sampleRate*5,buffer=ctx.createBuffer(1,n,ctx.sampleRate),v=buffer.getChannelData(0)
-    let low=0
+    const ctx=this.rainContext=wx.createWebAudioContext(),rate=ctx.sampleRate
+    const n=rate*9,b=ctx.createBuffer(1,n,rate),v=b.getChannelData(0),kind=this.data.ambience
+    let low=0,deep=0,crackle=0
     for(let i=0;i<n;i++){
-     low=.935*low+.065*(Math.random()*2-1)
-     v[i]=(low*.33+(Math.random()-.5)*.028)*(.81+.13*Math.cos(i*2*Math.PI/n))
+     const noise=Math.random()*2-1,phase=i*2*Math.PI/n
+     low=.935*low+.065*noise
+     deep=.988*deep+.012*noise
+     if(kind==='fire'){
+      if(Math.random()<7/rate)crackle=.05+Math.random()*.14
+      crackle*=.986
+      v[i]=deep*.46+noise*crackle
+     }else if(kind==='stream'){
+      v[i]=(low*.21+deep*.23)*(.83+.12*Math.sin(phase*5)+.09*Math.cos(phase*13))
+     }else v[i]=(low*.33+(Math.random()-.5)*.028)*(.81+.13*Math.cos(phase))
     }
-    const src=ctx.createBufferSource()
-    src.buffer=buffer;src.loop=true;src.connect(ctx.destination);src.start()
-   }catch(_){this.stopRain();toast('雨声暂时无法播放')}
+    if(kind==='stream')for(let k=0;k<125;k++){
+     const start=Math.floor(Math.random()*n),freq=360+Math.random()*720
+     for(let j=0;j<rate*.09;j++){
+      const t=j/rate
+      v[(start+j)%n]+=.021*Math.sin(6.283*freq*t*(1+2*t))*Math.sin(Math.PI*t/.09)*Math.exp(-32*t)
+     }
+    }
+    for(let i=0;i<rate*.005;i++){const a=i/(rate*.005);v[i]*=a;v[n-i-1]*=a}
+    const src=ctx.createBufferSource(),gain=this.ambientGain=ctx.createGain()
+    gain.gain.value=this.data.soundLevel/100
+    src.buffer=b;src.loop=true;src.connect(gain);gain.connect(ctx.destination);src.start()
+   }catch(_){this.stopRain();this.setData({rain:false});toast('环境音暂时无法播放')}
   },
-  stopRain(){try{this.rainContext?.close()}catch(_){}this.rainContext=null},
+  stopRain(){try{this.rainContext?.close()}catch(_){}this.rainContext=null;this.ambientGain=null},
   rememberClock(){
    try{wx.setStorageSync(clockKey,this.timer)}catch(_){toast('计时只在本次打开时有效')}
   },

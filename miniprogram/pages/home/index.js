@@ -26,10 +26,22 @@ Page({
    nav:[{key:'calendar',title:'日历',icon:'calendar'},
     {key:'bag',title:'收藏',icon:'box'},{key:'settings',title:'设置',icon:'settings'}]
  },
- onLoad(){
+ growthPage(){
+   const {days,garden,count}=this.data
+   this.show('growth',{title:'星球成长记录',guest:false,stats:{days,plots:garden.length,stars:garden.filter(g=>g.level>=3).length,count}})
+ },
+ onShareAppMessage(e){
+   const base={title:'来 SAVE POINT 种一颗自己的星球',path:'/pages/home/index',imageUrl:'/assets/view2.jpg'}
+   if(e?.from!=='button'||this.data.sheet!=='growth'||this.data.guest)return base
+   const {days,plots,stars,count}=this.data.stats
+   return {...base,title:'我的星球记录了 '+days+' 天，点亮了 '+stars+' 颗星',path:base.path+'?growth='+[days,plots,stars,count].join('-')}
+ },
+ onLoad(options={}){
    this.resize()
    try{
      this.s=I.open(wx)
+     const volume=wx.getStorageSync('sp.nature.volume')
+     if(typeof volume==='number'&&volume>=0&&volume<=100)this.setData({soundLevel:volume})
      const d=wx.getStorageSync(I.DRAFT)||(!wx.getStorageSync(I.KEY)&&wx.getStorageSync("sp.island.draft.v3"))||(!wx.getStorageSync(I.KEY)&&wx.getStorageSync(W.DRAFT))
      const reduce=wx.getStorageSync('sp.world.reduce')
      this.setData({reducing:reduce===true||(reduce===''&&!!wx.getAppBaseInfo?.().reduceMotionEnabled)})
@@ -39,6 +51,10 @@ Page({
      this.s=null
      this.setData({failed:true})
      return
+   }
+   if(/^\d{1,6}-[0-7]-[0-7]-\d{1,5}$/.test(options.growth||'')){
+     const [days,plots,stars,count]=options.growth.split('-').map(Number)
+     if(stars<=plots)this.show('growth',{title:'朋友的星球',guest:true,stats:{days,plots,stars,count}})
    }
    this.music=Music.controller(wx,music=>this.setData({music}),()=>require('../../lib/audio-bytes'))
  },

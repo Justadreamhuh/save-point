@@ -47,7 +47,11 @@ function make(v){
  if(!v.tag||v.tag==='virtual'){
    const f=document.createDocumentFragment();for(const c of v.children||[])f.appendChild(make(c));return f
  }
- const a=v.attr||{},tag=v.tag.slice(3),el=document.createElement(({canvas:'canvas',image:'img',input:'input',textarea:'textarea',button:'button'})[tag]||'div')
+ const a=v.attr||{},tag=v.tag.slice(3),el=document.createElement(({slider:'input',canvas:'canvas',image:'img',input:'input',textarea:'textarea',button:'button'})[tag]||'div')
+ if(tag==='slider'){el.type='range';el.style.width='94%';el.style.accentColor='#80563f';el.value=a.value}
+ if(a.openType==='share'||a['open-type']==='share'){
+  el.dataset.share='growth';el.addEventListener('click',()=>window.alert('微信分享预览 · '+page.onShareAppMessage({from:'button'}).title))
+ }
  if(a.class)el.className=a.class
  if(a.style)el.style=a.style
  if(a.ariaLabel)el.setAttribute("aria-label",a.ariaLabel)
@@ -141,7 +145,7 @@ page.setData=function(p){
  if(!pending){pending=true;requestAnimationFrame(()=>{pending=false;paint()})}
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.isComposing){const close=root.querySelector('.sheet .x,.letter .x,.return,.way-back');if(close)close.click()}})
-page.onLoad();page.onShow()
+page.onLoad({growth:new URLSearchParams(location.search).get('growth')});page.onShow()
 document.addEventListener('pointerdown',()=>{if(page.music?.state().blocked&&!page.data.sheet)page.music.toggle()},{once:true})
 document.addEventListener('visibilitychange',()=>document.hidden?page.onHide():page.onShow())
 addEventListener('resize',()=>page.resize())

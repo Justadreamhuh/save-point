@@ -3,13 +3,12 @@
 const KEY='sp.music.v1'
 const tracks=[
   {id:'bach-1',title:'C 大调前奏曲',artist:'巴赫 · BWV 846'},
-  {id:'satie-1',title:'第一号裸体舞曲',artist:'萨蒂 · Gymnopédie No. 1'},
-  {id:'bach-2',title:'D 小调小前奏曲',artist:'巴赫 · BWV 926'}
+  {id:'satie-1',title:'第一号裸体舞曲',artist:'萨蒂 · Gymnopédie No. 1'}
 ]
 const valid=id=>tracks.some(t=>t.id===id)
 function controller(api,notify,bytes){
   let pref={enabled:true,track:'bach-1'},audio,token=0,block=false,playing=false,awake=false
-  try{const o=api.getStorageSync(KEY);if(o&&valid(o.track))pref={enabled:o.enabled!==false,track:o.track}}catch(_){}
+  try{const o=api.getStorageSync(KEY);if(o)pref={enabled:o.enabled!==false,track:valid(o.track)?o.track:'bach-1'}}catch(_){}
   const state=()=>({...pref,playing,blocked:block,current:tracks.find(t=>t.id===pref.track)})
   const report=()=>notify(state())
   const persist=()=>{try{api.setStorageSync(KEY,pref)}catch(_){}}

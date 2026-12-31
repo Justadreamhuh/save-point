@@ -5,7 +5,6 @@
 .pet.squish{animation:pet-squish .72s ease-out both}
 .pet.ears{animation:pet-alert .88s ease-out both}
 .pet.blink{animation:pet-sit .92s ease-in-out both}
-.pet.paws{animation:pet-rock .43s ease-in-out 3}
 .bun-body{clip-path:polygon(0 52%,30% 51%,45% 48%,72% 53%,100% 53%,100% 100%,0 100%)}
 .bun-ear-left{clip-path:polygon(20% 0,65% 0,58% 30%,45% 50%,26% 53%);transform-origin:42% 49%;animation:flick-left .84s ease-in-out}
 .bun-ear-right{clip-path:polygon(43% 50%,58% 29%,66% 12%,100% 12%,100% 53%,69% 54%);transform-origin:54% 51%;animation:flick-right .84s ease-in-out}
@@ -14,19 +13,14 @@
 @keyframes flick-left{0%,100%{transform:rotate(0)}19%,55%{transform:rotate(-26deg)}36%,71%{transform:rotate(9deg)}}
 @keyframes flick-right{0%,100%{transform:rotate(0)}28%,64%{transform:rotate(19deg)}44%,78%{transform:rotate(-11deg)}}
 @keyframes pet-sit{0%,100%{transform:scale(1)}32%,74%{transform:scale(1.09,.86) rotate(-3deg)}}
-@keyframes pet-rock{0%,100%{transform:rotate(-3deg) scale(1.04,.94)}50%{transform:rotate(2deg) scale(1,.99)}}
-.pet-eye,.pet-cheek,.pet-paw,.pet-love{position:absolute}
+.pet-eye,.pet-cheek,.pet-love{position:absolute}
 .pet-eye{width:8%;height:8%;border-radius:50%}
 .left-eye{left:24.9%;top:64.7%;background:#f6cdb1}
 .right-eye{left:41.7%;top:67.4%;background:#edc2ae}
 .pet-eye:after{content:"";position:absolute;left:6%;top:28%;width:90%;height:52%;border-top:2px solid #593323;border-radius:50%}
 .pet-cheek{width:12%;height:6%;border-radius:50%;background:radial-gradient(ellipse,#e68072ae,transparent 74%)}
 .left-cheek{left:18%;top:70%}.right-cheek{left:47%;top:74%}
-.pet-paw{width:16%;height:13%;bottom:3%;border-radius:60% 54% 42% 48%;background:linear-gradient(145deg,#ffe1bf 35%,#f4c6a9 36% 66%,#d5a294 67%);box-shadow:0 2px 3px #50242450;animation:pet-knead .43s ease-in-out infinite}
-.paw-left{left:23%}.paw-right{left:43%;animation-delay:-.215s}
-@keyframes pet-knead{0%,100%{transform:translateY(-30%) scale(.93,1.13)}50%{transform:translateY(16%) scale(1.15,.75)}}
 .pet-love{left:12%;top:38%;width:14px;height:14px;animation:pet-float .92s ease-out both;filter:drop-shadow(1px 2px 1px #6b394866)}
-.love-paws{animation-duration:1.26s}
 .love-shape,.love-shape:before,.love-shape:after{position:absolute;width:10px;height:10px;background:#ff9587}
 .love-shape{transform:rotate(-45deg)}.love-shape:before,.love-shape:after{content:"";border-radius:50%}
 .love-shape:before{top:-5px}.love-shape:after{left:5px}
@@ -133,3 +127,41 @@
 .app.quiet .pet,.quiet .pet-love,.app.quiet .watering .tin,.quiet .spray .bead,.quiet .little-bloom,.quiet .guest-body,.quiet .leaf-guest{animation:none}
 .quiet .leaf-guest.released{opacity:0}
 .quiet .spray{top:21px}
+
+/* The little cream stationery set, in the same colours as the cottage. */
+.app .growth-link{left:5%;right:auto}
+.growth-card{position:relative;height:49vh;max-height:470px;min-height:300px;overflow:hidden;color:#fff9e8;background:#26233b;margin-bottom:14px}
+.growth-card .fill{object-fit:cover}
+.growth-text,.growth-total{position:absolute;left:0;right:0;padding:22px 6%}
+.growth-text{top:0;background:linear-gradient(#10162eab,transparent)}
+.growth-logo{font-size:12px;font-weight:600;letter-spacing:1px}
+.growth-days{font-size:27px;font-weight:650;margin-top:5px}
+.growth-total{display:flex;justify-content:space-between;bottom:0;font-weight:600;font-size:15px;background:linear-gradient(transparent,#1b1b33eb);padding-top:50px}
+.app .post-button{background:none;box-shadow:none;border:none}
+.mail-home .post-letter{width:31px;height:22px;transform:rotate(-8deg);border-radius:3px;background:linear-gradient(145deg,#ffedd2 47%,#f4c398 48% 54%,#ffdfb4 55%);box-shadow:0 2px #b97c60,0 5px 7px #29233666}
+.mail-home .post-flap{background:#fff5dd;height:76%}
+.mail-home .post-seal{left:12px;top:10px;width:7px;height:7px;background:#c5634a}
+.app .sudoku-sheet{background:linear-gradient(#fff2dd,#fbf7ed 35%);color:#493832;border-radius:20px 20px 0 0}
+.sudoku-sheet .bar .flex{color:#493832;font-size:19px}
+.sudoku-head .levels{flex:1;background:#f0e4d2;border-radius:10px}
+.levels .puzzle-level{width:auto;flex:1;border-radius:8px;color:#76563f;font-size:14px}
+.levels .chosen{background:#734e40;color:#fff}
+.sudoku-head .puzzle-new,.puzzle-tools .puzzle-tool{color:#794e39}
+.puzzle-tools .disabled{color:#a89b8d}
+.sudoku-sheet .puzzle-board{border-color:#755445;background:#fffdf8}
+.puzzle-board .tile-num{color:#48332f;box-shadow:inset -1px -1px #e5dccf;border-color:#916c54}
+.puzzle-board .ink{color:#396b80}
+.puzzle-board .near{background:#f6eddf}
+.puzzle-board .equal{background:#efdbbd}
+.puzzle-board .current{background:#ffd296;box-shadow:inset 0 0 0 2px #b56b38}
+.puzzle-board .clash{background:#fad0c6;color:#a23527}
+.number-keys .num-key{background:#f0e1cc;color:#613f33;border-radius:7px;box-shadow:0 2px #d5bea3}
+.number-keys .filled{color:#ae9986}
+
+@media(max-height:670px){
+ .growth-card{height:43vh;min-height:225px;margin-bottom:6px}
+ .growth-text,.growth-total{padding:10px 5%}
+ .growth-days{font-size:21px;line-height:1.2}
+ .growth-total{font-size:14px;padding-top:28px}
+ .growth-card .fill{object-fit:cover}
+}

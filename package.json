@@ -1,7 +1,7 @@
 {
   "name": "save-point",
   "private": true,
-  "version": "4.1.0",
+  "version": "4.2.0",
   "description": "SAVE POINT · 生活星球",
   "scripts": {
     "test": "node checks/test.js && node checks/life-test.js && node SavePoint-Link/tests/check.cjs",
