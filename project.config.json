@@ -1,9 +1,36 @@
 {
-  "description":"SAVE POINT · 我的星球",
-  "projectname":"save-point",
-  "appid":"touristappid",
-  "miniprogramRoot":"miniprogram/",
-  "compileType":"miniprogram",
-  "setting":{"es6":true,"minified":true,"postcss":true,"urlCheck":true},
-  "packOptions":{"ignore":[]}
+  "description": "SAVE POINT 4.0 · 生活星球",
+  "projectname": "save-point-4",
+  "appid": "touristappid",
+  "miniprogramRoot": "miniprogram/",
+  "compileType": "miniprogram",
+  "setting": {
+    "es6": true,
+    "enhance": true,
+    "minified": true,
+    "postcss": true,
+    "urlCheck": true,
+    "minifyWXSS": true,
+    "minifyWXML": true,
+    "compileWorklet": false,
+    "uglifyFileName": false,
+    "uploadWithSourceMap": true,
+    "packNpmManually": false,
+    "packNpmRelationList": [],
+    "localPlugins": false,
+    "disableUseStrict": false,
+    "useCompilerPlugins": false,
+    "condition": false,
+    "babelSetting": {
+      "ignore": [],
+      "disablePlugins": [],
+      "outputPath": ""
+    }
+  },
+  "packOptions": {
+    "ignore": [],
+    "include": []
+  },
+  "simulatorPluginLibVersion": {},
+  "editorSetting": {}
 }

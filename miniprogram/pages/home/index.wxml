@@ -1,0 +1,522 @@
+<view class="app {{compact?'compact':''}} {{reducing?'quiet':''}}" style="height:{{height}}px;">
+ <view wx:if="{{failed}}" class="error">暂时读不到本机存档，已暂停写入。请重新打开试试。</view>
+ <block wx:else>
+ <view class="stage s{{scene}}" style="height:{{stage+22}}px" bindtouchstart="touch" bindtouchmove="move" bindtouchend="end">
+   <view wx:if="{{sky>0}}" class="extension" style="height:{{sky+1}}px;width:{{artWidth}}px"><image class="sky" style="height:{{artHeight}}px" src="/assets/view{{scene}}.jpg"/></view>
+   <view class="land" style="height:{{artHeight}}px;width:{{artWidth}}px">
+     <image class="fill" aria-label="{{scenes[scene]}}" src="/assets/view{{scene}}.jpg" mode="scaleToFill"/>
+     <block wx:if="{{scene===0}}">
+       <block wx:for="{{decor}}" wx:key="icon"><image wx:if="{{item.earned}}" aria-label="{{item.name}}" class="deco deco-{{item.icon}}" mode="aspectFit" src="/assets/{{item.icon==='piano'?'6':item.icon}}.png" data-id="map" bindtap="nav"/></block>
+       <view class="hit house" data-id="studio" aria-label="小屋，工作室" bindtap="nav"/>
+       <view class="hit water" aria-label="去码头" data-id="pier" bindtap="nav"><view class="ring"/></view>
+       <view class="hit bunny" data-id="visit" aria-label="顺风兔的来信" bindtap="nav"><image class="fill" src="/assets/0.png" mode="aspectFit"/></view>
+       <view class="whisper row" wx:if="{{target || prompt}}" bindtap="clearLink"><text class="ellipsis">{{target?'续写 · '+targetName:prompt}}</text> ×</view>
+       <view class="whisper row" wx:elif="{{route || pending}}" bindtap="resume">{{route?(last?(route.done?'已完成':route.nextStep?'看计划':'我的卡'):'选卡'):pendingLabel}}</view>
+       <view class="whisper row" wx:else data-id="visit" bindtap="nav"><view class="envelope"/>读信</view>
+       <view class="pin p{{preview?pos:spot}}" wx:if="{{preview || pin}}"><image src="{{preview?preview.src:pin.src}}" mode="aspectFit"/></view>
+       <view class="mark" aria-label="我的卡" wx:if="{{last}}" bindtap="resume"><image src="{{last.icon}}" mode="aspectFit"/></view>
+       <view wx:if="{{growth.stage}}" aria-label="果园" class="sprout g{{growth.stage}}" data-id="rest" bindtap="nav"><view class="leaf"/><view wx:if="{{growth.stage>=2}}" class="path"/><view wx:if="{{growth.stage===3}}" class="flowers">✿ ❀ ✿</view></view>
+     </block>
+     <block wx:elif="{{scene===1}}">
+       <view class="place orchard {{highlight==='orchard'?'lit':''}}" data-id="rest" bindtap="nav">果园</view>
+       <view class="place studio {{highlight==='studio'?'lit':''}}" data-id="studio" bindtap="nav">工作室</view>
+       <view class="place pier {{highlight==='pier'?'lit':''}}" data-id="pier" bindtap="nav">码头</view>
+       <view class="hit stream" bindtap="nav" data-id="pier" aria-label="去码头"/>
+     </block>
+     <block wx:else>
+      <canvas wx:if="{{!sheet && !room}}" id="worldBall" type="2d" class="planet-canvas" style="opacity:{{turned?1:0}}"/>
+      <view class="hit globe" bindtap="nav" aria-label="星球手记" data-id="map"/><view wx:if="{{!turned}}" class="hit tinyHome" data-id="studio" bindtap="nav" aria-label="星球小屋"/><view wx:if="{{!turned}}" class="hit tinyPier" data-id="pier" bindtap="nav" aria-label="星球码头"/><view wx:if="{{!turned}}" class="hit tinyTree" data-id="rest" bindtap="nav" aria-label="星球果园"/>
+      <view class="germ tier{{item.level}}" wx:for="{{garden}}" wx:key="i" wx:if="{{!turned}}" bindtap="chapter" data-id="{{item.i}}" aria-label="{{item.name}}" style="left:{{item.x}}%;top:{{item.y}}%"><view class="stem"/><view class="petals"/></view>
+     </block>
+   </view>
+   <view class="orbit-link" wx:if="{{scene===2}}" bindtap="resetOrbit">{{turned?'回正 ↺':'拖动星球'}}</view>
+   <view class="top" wx:if="{{!sheet || sheet==='arrange'}}" style="top:{{top}}px">
+     <view class="brand">SAVE POINT</view>
+     <view class="date">{{dateLabel}}</view>
+   </view>
+   <view wx:if="{{fromYesterday && scene===0}}" class="memo-link" style="top:{{top+60}}px" bindtap="previousDay">今天的计划</view>
+   <view class="cams" wx:if="{{sheet!=='arrange'}}">
+     <view wx:for="{{scenes}}" wx:key="*this" class="cam {{scene===index?'on':''}}" data-id="{{index}}" bindtap="camera">{{item}}</view>
+   </view>
+ </view>
+ <view class="deck" style="height:{{deck}}px;padding-bottom:{{safe}}px">
+   <view class="row lead">
+    <view class="flex row l-today" bindtap="openDay">今日存档<view class="go"/></view>
+    <view class="row l-review" bindtap="review">回顾</view>
+    <view class="sign row" data-id="gift" bindtap="nav">{{gift?'礼物':'签到'}}</view>
+   </view>
+   <view class="compose row" wx:if="{{!sheet && !room}}">
+    <input class="flex" aria-label="写一句日记" placeholder="{{hasNote?'再写一句…':'今天想记住什么？'}}" placeholder-class="placeholder" value="{{text}}" focus="{{focus}}" bindinput="typing" bindblur="blur" confirm-type="done" bindconfirm="save" maxlength="1200" cursor-spacing="28"/>
+    <button class="save" bindtap="save" aria-label="保存记录">保存</button>
+   </view>
+   <view wx:else class="compose"/>
+   <view class="nav row">
+     <view wx:for="{{nav}}" wx:key="key" class="navItem" data-id="{{item.key}}" bindtap="nav">{{item.title}}</view>
+   </view>
+ </view>
+ <view wx:if="{{room}}" class="destination {{room}}-room" style="height:{{height}}px;padding-bottom:{{safe}}px">
+  <view class="vista">
+   <view class="backdrop" style="width:{{roomWidth}}px;height:{{room==='pier'?roomHeight+dockHeight-104:roomHeight}}px">
+    <image class="fill" aria-label="{{roomTitle}}" src="/assets/{{room}}.jpg"/>
+    <block wx:if="{{room==='pier'}}">
+     <view class="spot rod" data-id="fish" bindtap="nav" aria-label="点鱼竿钓一钓"/>
+     <view class="spot origami-boat" bindtap="river" aria-label="点纸船漂流"/>
+     <view class="lamp-halo pier-light"/>
+     <view class="cast-ring"/>
+    </block>
+    <block wx:elif="{{room==='orchard'}}">
+     <view wx:for="{{fruits}}" wx:key="i" class="tree-fruit {{litFruit===item.i?'shining':''}}" data-id="{{item.i}}" style="left:{{item.x}}%;top:{{item.y}}%" bindtap="fruitTap" aria-label="苹果 {{item.i+1}}"><view class="apple-core"><view class="apple-leaf"/></view></view>
+     <view class="spot basket" wx:if="{{!game}}" data-id="1" bindtap="review" aria-label="查看好时刻"/>
+     <view class="basket-fruits"><view wx:for="{{fruits}}" wx:key="i" wx:if="{{item.i<round}}" class="picked-apple"/></view>
+    </block>
+    <block wx:else>
+     <view class="rain-window" wx:if="{{rain && !reducing}}"><view wx:for="{{drops}}" wx:key="i" class="rain-line" style="left:{{item.x}}%;top:{{item.y}}%;animation-delay:-{{item.delay}}s"/></view>
+     <view class="lamp-halo desk-light"/>
+     <view class="spot bookcase" aria-label="知识库" bindtap="library"/>
+     <view class="spot turntable" bindtap="openSongs" aria-label="换音乐"/>
+     <view class="spot journal-book" bindtap="openPlans" aria-label="计划和日记"/>
+     <view class="spot skylight" bindtap="toggleRain" aria-label="开关窗外雨声"/>
+     <view class="room-bun" aria-label="顺风兔的来信" bindtap="nav" data-id="visit"><image class="fill" src="/assets/0.png" mode="aspectFit"/></view>
+    </block>
+   </view>
+   <view class="way-back" style="top:{{top}}px" bindtap="exitRoom">‹　{{scenes[scene]}}</view>
+   <view class="location" style="top:{{top}}px">{{roomTitle}}</view>
+  </view>
+  <view class="room-dock" style="height:{{room==='pier'?104:dockHeight}}px">
+    <block wx:if="{{room==='pier'}}">
+      <view class="row dock-actions">
+       <button class="primary row" data-id="fish" bindtap="nav">钓一钓</button>
+       <button class="soft row" bindtap="river">漂流</button>
+      </view>
+    </block>
+    <block wx:elif="{{room==='orchard'}}">
+     <view class="dock-title">{{sequenceHint}}</view>
+     <view class="row dock-actions" wx:if="{{!game}}">
+      <button class="primary" bindtap="startGame">记忆苹果</button>
+      <button class="soft" bindtap="rest">树下呼吸</button>
+     </view>
+     <view class="row dock-actions" wx:else>
+      <button class="primary" bindtap="repeatPattern">再看一遍</button>
+      <button class="soft" bindtap="endGame">结束游戏</button>
+     </view>
+     <view class="dock-link" wx:if="{{!game}}" data-id="1" bindtap="review">翻看好时刻</view>
+     <view class="sub center" wx:else>共 4 轮 · 不限时</view>
+    </block>
+    <block wx:else>
+     <view class="row timer-row">
+      <view class="big-time">{{timerText}}</view>
+      <view wx:if="{{timerState==='idle'||timerState==='done'}}" class="row timer-choices">
+       <view wx:for="{{durations}}" wx:key="*this" class="duration {{minutes===item?'duration-on':''}}" bindtap="chooseMinutes" data-id="{{item}}">{{item}} 分</view>
+      </view>
+      <view wx:else class="sub">{{timerState==='running'?'专注中':timerState==='paused'?'已暂停':'未保存'}} · {{minutes}} 分钟</view>
+     </view>
+     <view class="row dock-actions">
+      <button wx:if="{{timerState==='retry'}}" class="primary" bindtap="updateClock">重试保存</button>
+      <button wx:else class="primary" bindtap="toggleClock">{{timerState==='running'?'暂停':timerState==='paused'?'继续专注':timerState==='done'?'再来一次':'开始专注'}}</button>
+      <button class="soft" wx:if="{{timerState==='running'||timerState==='paused'}}" bindtap="stopClock">结束</button>
+      <button wx:else class="soft" bindtap="openPlans">计划与日记</button>
+     </view>
+     <view class="row studio-audio">
+       <view bindtap="openSongs" class="flex ellipsis">{{music.enabled?music.current.title:'选音乐'}}</view>
+       <view bindtap="toggleRain" class="{{rain?'wet':''}}">{{rain?'关闭雨声':'听雨'}}</view>
+     </view>
+    </block>
+  </view>
+ </view>
+ <view class="bloom-toast row" wx:if="{{flourish && !sheet}}" style="top:{{top+64}}px" bindtap="openBloom">
+  <view class="micro-globe"><image class="fill" src="/assets/view2.jpg"/><view wx:if="{{flourish.i>=0}}" class="germ tier{{flourish.level}}" style="left:{{flourish.x}}%;top:{{flourish.y}}%"><view class="stem"/><view class="petals"/></view></view>
+  <view class="flex"><view class="bold">{{flourish.title}}</view><view class="hint-star">{{flourish.subtitle}}</view><view wx:if="{{flourish.prize}}" class="hint-star ellipsis">{{flourish.prize}}</view></view>
+ </view>
+ <view wx:if="{{sheet==='river'}}" class="river" bindtap="drift">
+   <image class="fill" src="/assets/pond.jpg" mode="aspectFill" catchtouchmove="drift"/>
+   <view class="return" style="top:{{top}}px" catchtap="leave">‹　回岸上</view>
+   <view wx:for="{{waves}}" wx:key="t" class="wave" style="left:{{item.x}}%;top:{{item.y}}%"/>
+   <image wx:for="{{visitors}}" wx:key="t" class="visitor" style="left:{{item.x}}%;top:{{item.y}}%" src="/assets/pal{{item.icon}}.png"/>
+   <view class="water-title" style="top:{{top+56}}px">漂流纸条</view>
+   <view wx:for="{{boats}}" wx:key="id" class="boat {{item.read?'read':''}}" style="left:{{item.x}}%;top:{{item.y}}%" data-id="{{item.id}}" catchtap="openLetter" catchtouchmove="noop" aria-role="button" aria-label="读{{item.stamp}}的纸条">
+     <view class="wake"/><image class="origami b{{index}}" src="/assets/boat{{index}}.png" mode="aspectFit"/>
+     <view class="stamp">{{item.stamp}}</view>
+   </view>
+   <view wx:if="{{!boats.length}}" class="first-boat" catchtap="firstLetter">
+     <image class="origami" src="/assets/boat0.png" mode="aspectFit"/>
+     <view>{{hasEntries?'没有可漂流的日记。':'写一篇日记，它会变成纸船。'}}</view>
+     <button class="water-button">{{hasEntries?'写一张':'写第一张'}}</button>
+   </view>
+   <view class="river-foot" style="bottom:{{safe+28}}px">
+    <view>{{poem || (boats.length?'点纸船，读日记':'点水面，泛起涟漪')}}</view>
+    <button wx:if="{{more}}" class="water-button" catchtap="moreBoats">换一批纸船</button>
+   </view>
+   <view wx:if="{{note}}" class="reading" catchtap="fold" style="padding-top:{{top+40}}px">
+    <view class="letter" catchtap="noop">
+     <view class="row post"><text class="flex">{{note.date}}　{{note.time}}</text><view class="x" catchtap="fold" aria-label="放回水里">×</view></view>
+     <scroll-view class="letter-text" scroll-y="{{true}}" style="max-height:{{height*0.39}}px"><view class="hand">{{note.text}}</view></scroll-view>
+     <view class="row reply"><button class="plain" bindtap="letterDay">查看当天</button><button class="primary" bindtap="writeLetter">接着写</button></view>
+    </view>
+   </view>
+ </view>
+ <view wx:elif="{{sheet}}" class="overlay {{sheet==='arrange'?'clear':''}}" style="padding-top:{{top+44}}px" bindtap="dismiss">
+ <view class="sheet" catchtap="noop" style="padding-bottom:{{safe}}px;">
+  <view class="row bar"><view class="flex">{{title}}</view><view wx:if="{{sheet==='calendar'}}" class="mini-link" bindtap="review">回顾</view><view class="x" bindtap="dismiss" aria-label="关闭">×</view></view>
+  <scroll-view scroll-y="{{true}}" enhanced="{{true}}" show-scrollbar="{{false}}" class="scroll" style="max-height:{{height-top-safe-122-(sheet==='life'?62:0)}}px">
+  <view class="content">
+  <block wx:if="{{sheet==='chapter'}}">
+   <block wx:if="{{chapterInfo}}">
+    <view class="skyline"><view>共记录 {{chapterInfo.total}} 天</view><view>近 {{period}} 天记了 {{chapterInfo.now}} 天　·　前 {{period}} 天记了 {{chapterInfo.prev}} 天</view></view>
+    <view class="line-link" bindtap="library" data-id="{{chapterInfo.i}}">这个板块的想法　{{chapterInfo.ideas}} 条</view>
+   </block>
+   <view wx:for="{{sources}}" wx:key="key" class="l-log" bindtap="sourceOrDay" data-id="{{item.id||item.date}}">
+    <view class="sub">{{item.date}}　{{item.topic}}</view>
+    <view class="prose">{{item.text}}</view>
+    <view class="l-acts" wx:if="{{item.token}}">{{item.token}}</view>
+   </view>
+   <button class="plain" wx:if="{{sources.length && sources.length%40===0}}" bindtap="moreSources">查看更多</button>
+   <view class="copy" wx:if="{{!sources.length}}">写下日记后，可以从日历里给它选板块。</view>
+   <button class="soft" bindtap="review">回到生活回顾</button>
+  </block>
+  <block wx:elif="{{sheet==='source'}}">
+   <view class="sub">{{source.date}}　{{source.time}}　{{source.topic}}</view>
+   <view class="prose">{{source.text}}</view>
+   <view class="line-link" bindtap="organizeEntry">{{source.label||'选择板块'}}　·　整理</view>
+   <view class="row token-card" wx:if="{{source.token}}" bindtap="organizeEntry"><image class="tile" src="/assets/{{source.icon}}.png"/><view class="flex"><view class="bold">{{source.token}}</view><view class="sub">{{source.caption}}</view></view></view>
+   <button class="primary" bindtap="addThought">{{thoughts.length?'补充新看法':'留成一条想法'}}</button>
+   <view class="l-log" wx:for="{{thoughts}}" wx:key="index">
+    <view class="sub">{{item.date}}　{{index===0?'最新看法':'当时的想法'}}</view><view class="bold prose">{{item.view}}</view>
+    <view wx:if="{{item.why}}">依据　{{item.why}}</view><view wx:if="{{item.except}}">例外　{{item.except}}</view><view wx:if="{{item.use}}">可以用在　{{item.use}}</view>
+   </view>
+   <view class="row split"><button class="plain" bindtap="selectDate" data-id="{{source.date}}">查看当天</button><button class="plain" bindtap="library">我的知识库</button></view>
+   <button class="plain danger" wx:if="{{thoughts.length}}" bindtap="forgetThought">移除最近一版想法</button>
+  </block>
+  <block wx:elif="{{sheet==='categorize'}}">
+   <view class="sub">可多选，第一项决定发芽的位置。</view>
+   <view class="labels"><view wx:for="{{tags}}" wx:key="i" bindtap="markTag" data-id="{{item.i}}" class="word {{item.on?'lit-up':''}}">{{item.name}}</view></view>
+   <view class="l-title">长期主题</view><input aria-label="长期主题" class="field" bindinput="atlasField" data-id="tagTopic" value="{{tagTopic}}" placeholder="比如，钢琴" maxlength="32"/>
+   <view class="l-title">纪念物</view><input aria-label="纪念物" class="field" bindinput="atlasField" data-id="tagToken" value="{{tagToken}}" placeholder="给这段记忆取个名字" maxlength="32"/>
+   <view class="sub gap">同一主题可以续写。清空名称可收起纪念物。</view>
+   <button class="primary" bindtap="keepEntry">保存整理</button>
+  </block>
+  <block wx:elif="{{sheet==='thought'}}">
+   <view class="sub ellipsis">{{source.text}}</view>
+   <textarea aria-label="我的判断" class="field area" placeholder="我现在怎么看？" value="{{view}}" bindinput="atlasField" data-id="view" maxlength="500" cursor-spacing="95"/>
+   <view class="line-link" bindtap="expandThought">{{moreFields?'收起':'补充依据、例外和用途　＋'}}</view>
+   <block wx:if="{{moreFields}}">
+    <textarea aria-label="依据" class="l-small" placeholder="为什么这样想？" value="{{why}}" bindinput="atlasField" data-id="why" maxlength="500" cursor-spacing="90"/>
+    <textarea aria-label="例外" class="l-small" placeholder="什么时候不成立？" value="{{except}}" bindinput="atlasField" data-id="except" maxlength="500" cursor-spacing="90"/>
+    <textarea aria-label="用途" class="l-small" placeholder="还能用在哪里？" value="{{use}}" bindinput="atlasField" data-id="use" maxlength="500" cursor-spacing="90"/>
+   </block>
+   <button class="primary" bindtap="saveThought">存入知识库</button>
+  </block>
+  <block wx:elif="{{sheet==='library'}}">
+   <input aria-label="搜索知识库" class="field find-idea" value="{{query}}" bindinput="searchIdeas" placeholder="搜想法、主题或原文" maxlength="50"/>
+   <view class="labels"><view wx:for="{{tags}}" wx:key="i" bindtap="filterByArea" data-id="{{item.i}}" class="word {{item.on?'lit-up':''}}">{{item.name}}</view></view>
+   <view class="row line-link" bindtap="pickSource"><view class="flex">从日记提炼想法　＋</view><text class="sub">{{found}} 条</text></view>
+   <view wx:for="{{ideas}}" wx:key="id" class="l-log" bindtap="entryPage" data-id="{{item.id}}">
+    <view class="sub">{{item.date}}　{{item.topic}}　·　{{item.count}} 版</view><view class="bold">{{item.view}}</view>
+    <view class="sub" wx:if="{{item.use}}">可以用在　{{item.use}}</view>
+   </view>
+   <button class="plain" wx:if="{{ideas.length<found}}" bindtap="moreIdeas">查看更多</button>
+   <view class="copy" wx:if="{{!ideas.length}}">{{query||filterArea>=0?'没有匹配的想法。':'从一篇日记开始，留下一句自己的判断。'}}</view>
+   <button class="soft" bindtap="exportPanel">Notion 与 Obsidian</button>
+  </block>
+  <block wx:elif="{{sheet==='token'||sheet==='pair'}}">
+   <block wx:if="{{sheet==='token'}}"><image class="med" src="/assets/{{token.icon}}.png"/><view class="copy">{{token.caption}}</view></block>
+   <view wx:for="{{sheet==='token'?token.logs:pair}}" wx:key="id" class="l-log" data-id="{{item.id}}" bindtap="entryPage">
+    <view class="sub">{{item.date}}</view><view>{{item.text}}</view>
+   </view>
+  </block>
+  <block wx:elif="{{sheet==='export'}}">
+   
+
+   <view class="labels">
+    <view class="word {{route==='link'?'lit-up':''}}" bindtap="routeExport" data-id="link">分开归档</view>
+    <view class="word {{route==='md'?'lit-up':''}}" bindtap="routeExport" data-id="md">原版 Markdown</view>
+   </view>
+   <view class="labels"><view class="word {{scope===item.id?'lit-up':''}}" wx:for="{{scopes}}" wx:key="id" bindtap="rangeExport" data-id="{{item.id}}">{{item.name}}</view></view>
+   <view class="row option" wx:if="{{scope!=='ideas'}}" bindtap="bodyExport"><view class="flex">附上睡眠、精力和心情等</view><view class="switch {{withBody?'enabled':''}}"><view class="thumb"/></view></view>
+
+   <block wx:if="{{route==='link'}}">
+    <view class="row option" wx:if="{{scope!=='ideas'}}" bindtap="textExport"><view class="flex">附上日记原文到 Notion</view><view class="switch {{withText?'enabled':''}}"><view class="thumb"/></view></view>
+    <view class="row" wx:if="{{scope!=='ideas'}}" style="min-height:44px">
+     <view class="flex bold">Notion · {{nDays}} 天</view>
+     <view class="line-link" wx:if="{{nDays && previewAt===-1}}" bindtap="peekExport" data-id="1">预览日记内容</view>
+    </view>
+    <view class="sub" wx:if="{{scope!=='ideas'}}">小事、好时刻、明天和专注时长</view>
+    <block wx:if="{{previewAt>=0}}">
+     <view class="prose">{{peek}}</view>
+     <view class="labels"><view class="word" bindtap="peekExport" data-id="-1">{{previewAt?'上一条':'收起'}}</view><view class="word" bindtap="peekExport" data-id="1">{{previewAt+1===nDays?'收起':'下一条'}}</view></view>
+    </block>
+    <view class="bold" style="margin:12px 0 4px">Obsidian · {{nIdeas}} 条想法</view>
+    <view class="sub">含历次修改。已排除关闭漂流的日记及想法。</view>
+    <block wx:if="{{fileCount}}">
+     <button class="primary" bindtap="deliver" data-id="file">导出联动包</button>
+     <view class="sub center">交给电脑端「归档」或发给助手。不会自动上传。</view>
+     <button class="soft" wx:if="{{nDays}}" bindtap="deliver" data-id="notion">只复制 Notion 日记</button>
+     <button class="plain" bindtap="deliver" data-id="packet">复制联动包</button>
+    </block>
+    <view class="sub gap" wx:else>{{scope==='ideas'?'在回顾里点开日记，选「留成一条想法」。':'暂时没有可归档的内容。只写了日记？可勾选「附上日记原文」。'}}</view>
+   </block>
+   <block wx:else>
+   <view class="sub">共 {{fileCount}} 篇，已排除关闭漂流的日记和想法。{{scope==='ideas'?'只含想法及来源日期。':'请留意原文中的隐私。'}}</view>
+   <block wx:if="{{fileCount}}">
+    <button class="primary" bindtap="deliver" data-id="file">导出文件给电脑</button>
+    <view class="sub center">电脑端用「导入到 Obsidian.html」打开文件。</view>
+    <button class="soft" bindtap="deliver" data-id="md">复制 Markdown</button>
+    <button class="plain" bindtap="deliver" data-id="packet">复制导入包</button>
+   </block>
+   </block>
+  </block>
+  <block wx:elif="{{sheet==='moment'}}">
+    <view class="h">{{promptLine}}</view>
+    <view wx:if="{{hadMoment}}" class="sub">这是今天的好时刻，可以接着写。</view>
+    <textarea aria-label="好时刻" class="field area" value="{{momentInput}}" bindinput="fieldInput" data-id="momentInput" maxlength="160" cursor-spacing="68" placeholder="想起一件就好…"/>
+    <button class="primary" bindtap="saveMoment">{{hadMoment?'保存修改':'存到好时刻'}}</button>
+    <button class="plain" bindtap="dismiss">再摘一颗</button>
+  </block>
+  <block wx:elif="{{sheet==='songs'}}">
+    <view wx:for="{{tracks}}" wx:key="id" class="row option" data-id="{{item.id}}" bindtap="track"><view class="flex">{{item.title}}<view class="sub">{{item.artist}}</view></view>{{music.enabled && music.track===item.id?'✓':''}}</view>
+    <button class="soft" bindtap="sound">{{music.enabled?'关闭音乐':'开启音乐'}}</button>
+  </block>
+  <block wx:elif="{{sheet==='life'}}">
+    <view wx:if="{{yesterday}}" class="l-prev">昨天写的计划　{{yesterday}}</view>
+    <view wx:if="{{includeNote}}" class="l-write">
+      <textarea aria-label="今天的日记" class="l-note" value="{{text}}" maxlength="1200" bindinput="typing" cursor-spacing="72" placeholder="{{hasNote?'再写一句日记…':'今天想记住什么？'}}" />
+      <view class="row l-tip"><text class="flex">{{target?'续写 · '+targetName:hasNote?'留空则从今天上一篇提取':'提取睡眠、精力和计划'}}</text><view class="l-link" bindtap="organize">帮我填</view></view>
+    </view>
+    <view class="row l-title">昨晚睡眠<view class="flex"/><input aria-label="昨晚睡眠小时数" class="sleep-in" data-id="sleepInput" bindinput="fieldInput" type="digit" value="{{sleepInput}}" maxlength="5" placeholder="—" cursor-spacing="80"/>小时</view>
+    <view class="row l-title">今天的精力<view class="flex"/><text class="sub">{{power?'':'1 很累　5 充沛'}}</text></view>
+    <view class="row batteries"><view wx:for="{{levels}}" wx:key="*this" class="level {{power>=item?'charged':''}} {{power===item?'current':''}}" data-id="{{'energy|'+item}}" bindtap="lifePick">{{item}}</view></view>
+    <view class="row l-title">心情<view class="flex"/><text class="sub">最多 3 个</text></view>
+    <view class="moods"><view class="word {{item.on?'lit-up':''}}" wx:for="{{moods}}" wx:key="id" data-id="{{item.id}}" bindtap="lifePick">{{item.name}}</view></view>
+    <view class="l-more row" bindtap="toggleMore"><text class="flex">身体感受与影响因素</text>{{expanded?'收起 －':'展开 ＋'}}</view>
+    <block wx:if="{{expanded}}">
+     <view class="labels"><view class="word {{item.on?'lit-up':''}}" wx:for="{{bodies}}" wx:key="id" data-id="{{item.id}}" bindtap="lifePick">{{item.name}}</view></view>
+     <view class="labels"><view class="word {{item.on?'lit-up':''}}" wx:for="{{factors}}" wx:key="id" data-id="{{item.id}}" bindtap="lifePick">{{item.name}}</view></view>
+    </block>
+    <view class="l-section">
+      <view class="row l-title">今天做了什么？</view>
+      <view class="labels" wx:if="{{selectedActs.length}}"><view wx:for="{{selectedActs}}" wx:key="id" class="word lit-up" bindtap="lifePick" data-id="{{item.id}}">{{item.name}} ×</view></view>
+      <view class="l-tabs"><view wx:for="{{tabs}}" wx:key="index" class="l-tag {{active===index?'chosen-tag':''}} {{item.on?'tag-dot':''}}" data-id="{{'tab|'+index}}" bindtap="lifePick">{{item.name}}</view></view>
+      <view class="labels"><view wx:for="{{options}}" wx:key="id" class="word {{item.on?'lit-up':''}}" bindtap="lifePick" data-id="{{item.id}}">{{item.name}}</view></view>
+    </view>
+    <view class="l-section">
+     <view class="l-title row">好时刻</view>
+     <textarea aria-label="好时刻" class="l-small" value="{{joyInput}}" data-id="joyInput" bindinput="fieldInput" maxlength="160" cursor-spacing="90" placeholder="比如，冬天第一颗草莓巧克力。" />
+     <view class="l-title row">明天想做的一件事</view>
+     <textarea aria-label="明天的计划" class="l-small" value="{{nextInput}}" data-id="nextInput" bindinput="fieldInput" maxlength="160" cursor-spacing="90" placeholder="从哪一步开始？" />
+    </view>
+  </block>
+  <block wx:elif="{{sheet==='review'}}">
+    <view class="l-range row">
+     <view class="range-btn {{tab===7?'chosen-tag':''}}" bindtap="review" data-id="7">近 7 天</view>
+     <view class="range-btn {{tab===30?'chosen-tag':''}}" bindtap="review" data-id="30">近 30 天</view>
+     <view class="range-btn {{tab===1?'chosen-tag':''}}" bindtap="review" data-id="1">好时刻</view>
+    </view>
+    <block wx:if="{{tab===1}}">
+      <image class="med" src="/assets/4.png"/>
+      <view class="copy" wx:if="{{!moments.length}}">在果园摘一颗苹果，记下好时刻。</view>
+      <view class="l-log" wx:for="{{moments}}" wx:key="key" bindtap="selectDate" data-id="{{item.key}}"><view class="sub">{{item.key}}</view><view>{{item.joy}}</view></view>
+    </block>
+    <block wx:else>
+     <view class="row l-title">记录天数<view class="flex"/><view class="atlas-cta" bindtap="library">知识库</view></view>
+     <view class="skyline" wx:if="{{revised}}" data-id="{{revised.id}}" bindtap="entryPage"><view>有一个想法更新了</view><view class="ellipsis">以前　{{revised.old}}</view><view class="ellipsis">现在　{{revised.now}}</view></view>
+     <view class="atlas-grid">
+       <view class="row atlas-head"><view class="flex">板块</view><view class="num">近{{tab}}天</view><view class="num">前{{tab}}天</view><view class="num total">累计</view></view>
+       <view wx:for="{{chapters}}" wx:key="i" class="atlas-item row" data-id="{{item.i}}" bindtap="chapter">
+        <view class="flex">{{item.name}}</view><view class="num {{item.now?'recent':''}}">{{item.now||'—'}}</view><view class="num">{{item.prev||'—'}}</view><view class="num total">{{item.total||'—'}}</view>
+       </view>
+     </view>
+     <block wx:if="{{report.energy.n || report.sleep.n}}">
+     <view class="row l-title">精力与睡眠<view class="flex"/><text class="sub">{{report.start}} 至 {{report.end}}</text></view>
+     <view class="l-graph">
+      <view class="row l-stats">
+       <view class="flex"><view class="l-meta">平均精力 · {{report.energy.n}} 天</view><text class="bold">{{report.energy.avg||'—'}}</text> / 5<view class="l-meta" wx:if="{{report.lastEnergy}}">前 {{tab}} 天　{{report.lastEnergy}} 分</view></view>
+       <view class="flex"><view class="l-meta">平均睡眠 · {{report.sleep.n}} 晚</view><text class="bold">{{report.sleep.avg||'—'}}</text> 小时<view class="l-meta" wx:if="{{report.lastSleep}}">前 {{tab}} 天　{{report.lastSleep}} 小时</view></view>
+      </view>
+      <view wx:if="{{report.points.length}}" class="plot">
+       <view class="gridline a">5</view><view class="gridline b">3</view><view class="gridline c">1</view>
+       <view wx:for="{{report.points}}" wx:key="key" class="plot-point" style="left:{{item.x}}px;top:{{item.y}}px" data-id="{{item.key}}" bindtap="selectDate">
+        <view wx:if="{{item.len}}" class="segment" style="width:{{item.len}}px;transform:rotate({{item.angle}}deg)"/>
+        <view class="plot-dot"/>
+       </view>
+      </view>
+      <view class="l-meta" wx:if="{{report.points.length}}">精力曲线 · 断开处没有记录</view>
+     </view>
+     </block>
+     <view wx:if="{{report.moods.length}}" class="row l-title">心情</view>
+     <view class="labels"><view class="l-count" wx:for="{{report.moods}}" wx:key="name">{{item.name}} {{item.n}} 天</view></view>
+     <view class="sub" wx:if="{{report.before}}">前 {{tab}} 天　{{report.before}}</view>
+     <view wx:if="{{report.actions.length}}" class="row l-title">做过的小事</view>
+     <view class="labels"><view class="l-count moss" wx:for="{{report.actions}}" wx:key="name">{{item.name}} {{item.n}} 天</view></view>
+     <view class="sub" wx:if="{{report.conditions.length}}"><text wx:for="{{report.conditions}}" wx:key="name">{{item.name}} {{item.n}} 天　</text></view>
+     <view wx:if="{{report.timeline.length}}" class="row l-title">生活时间轴<view class="flex"/><text class="sub">共 {{report.timeline.length}} 天</text></view>
+     <view class="l-log" wx:for="{{report.timeline}}" wx:key="key" data-id="{{item.key}}" bindtap="selectDate">
+      <view class="row sub"><text class="flex">{{item.key}}　{{item.stats}}</text>›</view>
+      <view wx:if="{{item.acts}}" class="l-acts">{{item.acts}}</view>
+      <view wx:if="{{item.note}}" class="ellipsis">{{item.note}}</view><view class="sub" wx:if="{{item.count>1}}">共 {{item.count}} 篇日记</view><view wx:if="{{item.minutes}}">专注 {{item.minutes}} 分钟</view><view wx:if="{{item.done}}">已完成　{{item.done}}</view>
+      <view wx:if="{{item.joy}}" class="l-joy">♡　{{item.joy}}</view>
+      <view wx:if="{{item.detail}}" class="sub">{{item.detail}}</view>
+      <view wx:if="{{item.next}}" class="sub">明天　{{item.next}}</view>
+     </view>
+    </block>
+    <button class="soft" bindtap="openDay">记下今天</button>
+  </block>
+  <block wx:elif="{{sheet==='visit'}}">
+   <image class="med" src="/assets/mail.png"/><view class="h">{{story.title}}</view><view class="copy">{{story.story}}</view>
+   <button class="primary" bindtap="viewVisit">去{{story.location}}看看</button>
+  </block>
+  <block wx:elif="{{sheet==='cards'}}">
+   <view wx:if="{{drop}}" class="row reward"><image class="tile" src="{{drop.src}}"/><view class="flex"><view class="bold">已保存，收到「{{drop.name}}」</view><view class="sub">{{drop.note}}</view></view></view>
+   <view wx:if="{{!drop}}" class="quote">{{quote}}</view>
+   <view wx:if="{{advanced}}" class="sub">上次已完成，今天可以接着做。</view>
+   <view class="echo-note" wx:if="{{storyCard.echo}}" data-id="{{storyCard.echo.id}}" bindtap="entryPage"><view class="sub">{{storyCard.echo.date}}　{{storyCard.echo.title}}</view><view>{{storyCard.echo.text}}</view></view>
+   <view class="sub" wx:if="{{storyCard && storyCard.count>1}}">{{storyCard.topic}}{{storyCard.count>1?' · 第 '+storyCard.count+' 天':''}}</view>
+   <view wx:for="{{cards}}" wx:key="id" class="row option" bindtap="pick" data-id="{{item.id}}">
+     <image class="tile" src="{{item.icon}}"/><view class="flex"><view class="bold">{{item.title}}</view><view class="sub">{{item.effect||item.suggest}}</view></view>
+   </view>
+   <button class="plain" bindtap="close">暂时不选</button>
+  </block>
+  <block wx:elif="{{sheet==='step'}}">
+    <image class="med" src="{{card.icon}}"/><view class="h">{{card.title}}</view>
+    <view class="echo-note" wx:if="{{card.effect}}">{{card.effect}}</view>
+    <button class="soft" wx:if="{{storyCard && slot.pick===card.id}}" bindtap="followCard">{{card.id==='play'?(storyCard.link?(storyCard.link.rain?'去雨夜琴房':'看看两段记忆'):'命名纪念物'):card.id==='advance'?(storyCard.step?'读两页故事':'接着这篇写'):'查看寄出的信'}}</button>
+    <view class="copy" wx:if="{{!slot.done && slot.pick && slot.pick!==card.id}}">保存后会替换原卡和计划。</view>
+    <block wx:if="{{!slot.done}}">
+      <button class="primary" wx:if="{{storyCard && !slot.nextStep && slot.pick!==card.id}}" bindtap="saveStep" data-id="skip">{{card.id==='rest'?'寄出这封信':card.id==='play'?(storyCard.link?(storyCard.link.rain?'去雨夜琴房':'打开记忆拼图'):'给纪念物命名'):'留下书签'}}</button>
+      <view class="sub gap">计划（选填）</view>
+      <input aria-label="想做的事" class="field" value="{{step}}" bindinput="changeStep" maxlength="160" cursor-spacing="80" placeholder="写下想做的事"/>
+      <button wx:if="{{slot.nextStep && slot.pick===card.id && step===slot.nextStep}}" class="primary" bindtap="finish" data-id="{{eventDate}}">我做完了</button>
+      <button wx:else class="primary" bindtap="saveStep" data-id="keep">{{slot.nextStep && slot.pick===card.id?'保存修改':'保存计划'}}</button>
+      <view class="row split"><button class="plain" bindtap="repick">重新选卡</button><button wx:if="{{slot.nextStep||!storyCard}}" class="plain" bindtap="saveStep" data-id="skip">{{slot.nextStep?'删除计划，保留卡片':'只选卡，不定计划'}}</button></view>
+    </block>
+    <view wx:else class="quote">已完成 · {{slot.nextStep}}</view>
+  </block>
+  <block wx:elif="{{sheet==='gift'||sheet==='item'}}">
+    <image class="prize" src="{{prize.src}}"/><view class="h">{{prize.name}}</view><view class="copy">{{prize.note}}</view>
+    <view class="sub center">{{sheet==='gift'?'已放进收藏柜':prize.first+' · '+prize.from+'获得　× '+prize.count}}</view>
+    <button wx:if="{{pin.id===prize.id}}" class="primary" bindtap="pin" data-id="off">收回柜子</button>
+    <button wx:else class="primary" bindtap="arrange">摆到家园</button>
+    <button class="plain" bindtap="nav" data-id="bag">查看收藏</button>
+  </block>
+  <block wx:elif="{{sheet==='bag'}}">
+   <view class="bold">我的纪念物</view>
+   <view wx:if="{{!shelf.length}}" class="sub">打开日历，在「整理与想法」里给纪念物取名。</view>
+   <view class="grid"><view class="item" wx:for="{{shelf}}" wx:key="id" data-id="{{item.id}}" bindtap="openToken"><image src="/assets/{{item.icon}}.png" mode="aspectFit"/><view class="ellipsis">{{item.name}}</view></view></view>
+   <view class="bold">签到与记录奖励</view>
+    <view class="sub">已收集 {{count}} / 16　·　每天签到、首次记录各得一件</view>
+    <view class="grid">
+     <view class="item" wx:for="{{items}}" wx:key="id" data-id="{{item.id}}" bindtap="inspect"><image class="{{item.count?'':'locked'}}" src="{{item.src}}" mode="aspectFit"/><view>{{item.count?item.name:'？'}}</view></view>
+    </view>
+    <button class="soft" data-id="gift" bindtap="nav">{{gift?'今天的礼物':'领取签到礼物'}}</button>
+  </block>
+  <block wx:elif="{{sheet==='arrange'}}">
+    <view class="row split"><button class="soft {{pos===0?'chosen':''}}" bindtap="position" data-id="0">左边</button><button class="soft {{pos===1?'chosen':''}}" bindtap="position" data-id="1">右边</button><button class="soft {{pos===2?'chosen':''}}" bindtap="position" data-id="2">屋前</button></view>
+    <button class="primary" bindtap="pin" data-id="on">放这里</button>
+  </block>
+  <block wx:elif="{{sheet==='calendar'}}">
+   <view class="row months"><button class="plain" bindtap="monthMove" data-id="-1">‹</button><view class="flex center bold">{{month}}</view><button class="plain {{canNext?'':'disabled'}}" disabled="{{!canNext}}" bindtap="monthMove" data-id="1" aria-label="下个月">›</button><button class="plain" bindtap="selectDate" data-id="{{day}}">今天</button></view>
+   <view class="grid week"><view class="cell wd" wx:for="{{week}}" wx:key="*this">{{item}}</view>
+    <view wx:for="{{cells}}" wx:key="key" class="cell {{item.today?'today':''}} {{item.active?'active':''}} {{item.disabled?'disabled':''}}" data-id="{{item.n?item.key:''}}" bindtap="selectDate">
+      {{item.n}}<view wx:if="{{item.entry||item.event}}" class="dot {{item.entry?'ink':''}}"/>
+    </view>
+   </view>
+   <view class="row dayhead"><view class="bold flex">{{label}}</view><image wx:for="{{rewards}}" wx:key="id" src="{{item.src}}" class="mini" bindtap="inspect" data-id="{{item.id}}"/></view>
+   <view class="l-acts" wx:if="{{focusMinutes}}">工作室专注　{{focusMinutes}} 分钟</view>
+   <view class="l-daily" bindtap="openDay">
+    <view class="row"><text class="flex bold">{{daily?'当天存档':'记录状态和小事'}}</text><text class="sub">{{daily?'修改':'添加'}}</text></view>
+    <view wx:if="{{daily.stats}}">{{daily.stats}}</view><view wx:if="{{daily.detail}}" class="sub">{{daily.detail}}</view>
+    <view wx:if="{{daily.acts}}" class="l-acts">{{daily.acts}}</view><view wx:if="{{daily.joy}}" class="l-joy">♡　{{daily.joy}}</view>
+    <view wx:if="{{daily.next}}">明天　{{daily.next}}</view>
+   </view>
+  </block>
+  <block wx:elif="{{sheet==='studio'}}"><view class="line-link" bindtap="library">我的知识库</view>
+   <view wx:for="{{steps}}" wx:key="date" class="paper">
+    <view class="sub">{{item.date}} 的计划</view><view>{{item.nextStep}}</view>
+    <view class="row split"><button class="plain" bindtap="dateRoute" data-id="{{item.date}}">查看卡片</button><button class="soft" bindtap="finish" data-id="{{item.date}}">我做完了</button></view>
+   </view>
+   <view class="sub gap">{{objects.length?'继续上次的记录':'写过日记后，就能在这里接着写。'}}</view>
+   <view class="option row" wx:for="{{objects}}" wx:key="id" bindtap="timeline" data-id="{{item.id}}"><view class="flex ellipsis">{{item.name}}</view><text class="sub">{{item.count}} 条</text></view>
+   <button wx:if="{{!objects.length}}" class="primary" bindtap="writeHome">写一句日记</button>
+  </block>
+  <block wx:elif="{{sheet==='logs'}}">
+   <view class="bold">{{objName}}</view>
+   <button class="primary" bindtap="continueLog" data-id="{{objId}}">接着写</button>
+  </block>
+  <block wx:elif="{{sheet==='edit'}}">
+   <textarea aria-label="修改日记" class="field area" maxlength="1200" cursor-spacing="68" value="{{editText}}" bindinput="editInput"/>
+   <view class="option row" bindtap="toggleLetter"><view class="flex">允许漂流、回信和导出</view><view class="switch {{visibleInRiver?'enabled':''}}" aria-label="{{visibleInRiver?'已开启':'已关闭'}}"><view class="thumb"/></view></view>
+   <button class="primary" bindtap="update">保存修改</button>
+   <button class="plain danger" bindtap="erase">删除这条记录</button>
+  </block>
+  <block wx:elif="{{sheet==='fish'}}">
+   <view class="pool">
+    <image class="fill" src="/assets/pond.jpg" mode="aspectFill"/>
+    <image wx:for="{{fish}}" wx:key="id" wx:if="{{hooked!==item.id}}" class="bait" style="left:{{item.xp}}%;top:{{item.yp}}%" src="/assets/{{item.icon}}.png" bindtap="cast" data-id="{{item.id}}"/>
+    <view class="line {{busy?'pull':''}}" style="height:{{line*0.4}}%;transform:rotate({{aim}}deg)"><image class="hook" src="/assets/hook.png"/><image wx:if="{{hooked>=0}}" class="hookLoot" src="/assets/{{catchCardIcon}}.png"/></view>
+   </view>
+   <view class="sub center">{{reducing?'点一个物件，或随机捞一个。':tip}}</view>
+   <button class="primary" bindtap="cast">{{busy?'收线中…':reducing?'随机捞一个':'放钩'}}</button>
+   <button class="plain" bindtap="river">漂流纸条</button>
+  </block>
+  <block wx:elif="{{sheet==='caught'}}">
+    <image class="prize" src="/assets/{{catchCard.icon}}.png"/><view class="h">{{catchCard.title}}</view><view class="copy">{{catchCard.story}}</view>
+    <button class="primary" bindtap="caughtAction">{{catchCard.action}}</button>
+    <button class="plain" bindtap="startFish">再钓一次</button>
+  </block>
+  <block wx:elif="{{sheet==='rest'}}">
+   <view class="breathe"><image src="/assets/9.png" mode="aspectFit"/></view>
+   <view class="copy">{{reducing?'松松肩膀，歇一会儿。':'树长大时吸气，缩小时呼气。'}}</view>
+   <view class="sub center">{{growth.n?'完成了 '+growth.n+' 个计划 · '+growth.title:'在工作室完成计划，就能种下树苗'}}</view>
+   <button class="primary" bindtap="nav" data-id="orchard">回果园</button>
+   <button class="plain" bindtap="close">歇好了</button>
+  </block>
+  <block wx:elif="{{sheet==='map'}}">
+   <view class="line-link" bindtap="review">生活板块与最近变化</view>
+   <view class="bold">家园里的纪念品</view>
+   <view class="row option" wx:for="{{decor}}" wx:key="icon" data-id="{{item.earned}}" bindtap="selectDate">
+     <image class="tile" src="/assets/{{item.icon==='piano'?'6':item.icon}}.png"/>
+     <view class="flex"><view>{{item.name}}</view><view class="sub">{{item.action}} · {{item.total}} 天</view></view><text class="sub">{{item.earned?'查看日期':item.goal+' 天解锁'}}</text>
+   </view>
+   <view class="sub">在「今日存档」点亮小事，每项每天算一次。</view>
+   <view class="bold gap">选卡记录</view>
+   <view wx:for="{{marks}}" wx:key="id" class="option row"><view class="flex">{{item.title}}</view>{{item.n}} 次</view>
+   <view class="sub gap">完成计划 1、3、6 次，果园会添上树苗、小路和花。</view>
+   <button class="primary" data-id="studio" bindtap="nav">去工作室</button>
+  </block>
+  <block wx:elif="{{sheet==='settings'}}">
+   <view class="row option" bindtap="sound"><view class="flex bold">环境音与钢琴</view><text>{{music.enabled?'开启':'静音'}}</text></view>
+   <view wx:for="{{tracks}}" wx:key="id" class="row option" data-id="{{item.id}}" bindtap="track"><view class="flex">{{item.title}}<view class="sub">{{item.artist}}</view></view>{{music.enabled && music.track===item.id?'✓':''}}</view>
+   <view class="sub" wx:if="{{music.blocked}}">未能播放，请点曲名重试。</view>
+   <view class="option row" bindtap="reduce"><view class="flex bold">减弱动效</view>{{reducing?'开启':'关闭'}}</view>
+   <view class="sub gap">记录与收藏仅保存在本机，清理小程序数据会移除存档。</view>
+   <button class="primary" bindtap="exportPanel">Notion 与 Obsidian</button>
+   <button class="soft" bindtap="backup">复制本机备份</button>
+   <button class="plain" bindtap="restore">从剪贴板恢复</button>
+  </block>
+  <block wx:if="{{sheet==='calendar'||sheet==='logs'}}">
+   <view class="log" wx:for="{{logs}}" wx:key="id">
+     <view class="sub">{{sheet==='calendar'?'':item.date+'　'}}{{item.time}}　{{item.flag!=='note'?'已做过':''}}</view>
+     <view class="prose">{{item.text}}</view>
+     <view wx:if="{{item.legacy}}" class="sub">{{item.legacy}}</view>
+     <view wx:if="{{sheet==='logs' && item.slot}}" class="sub" data-id="{{item.date}}" bindtap="dateRoute">{{item.slot.done?'已完成':'未完成'}} · {{item.slot.nextStep || '查看卡片'}}</view>
+     <view class="line-link" data-id="{{item.id}}" bindtap="entryPage">{{item.area||'待分类'}}　·　整理与想法</view>
+     <view class="row split log-actions"><button class="plain" data-id="{{item.id}}" bindtap="edit">编辑</button><button wx:if="{{sheet==='calendar'}}" class="plain" bindtap="timeline" data-id="{{item.object}}">续写记录</button></view>
+   </view>
+  </block>
+  <block wx:if="{{sheet==='calendar'}}">
+   <view wx:if="{{slot}}" class="paper warm" bindtap="dateRoute" data-id="{{date}}">
+     <view class="bold">{{selected?selected.title:'选一张卡'}}</view>
+     <view wx:if="{{slot.nextStep}}">{{slot.done?'已完成':'下次'}} · {{slot.nextStep}}</view>
+   </view>
+   <view wx:for="{{finished}}" wx:key="index" class="sub">当天完成 · {{item}}</view>
+   <view wx:for="{{history}}" wx:key="id" class="paper">钓到「{{item.title}}」<view>{{item.story}}</view></view>
+   <view wx:for="{{poems}}" wx:key="*this" class="paper">河边 · {{item}}</view>
+   <button class="plain" bindtap="exportPanel" data-id="{{date}}">Notion 与 Obsidian</button>
+   <view class="sub gap" wx:if="{{!logs.length && !daily && !focusMinutes}}">这天还没写日记。</view>
+   <view wx:if="{{story}}" class="sub gap">{{story.location}} · {{story.title}}<view>{{story.story}}</view></view>
+  </block>
+  </view>
+  </scroll-view>
+  <view wx:if="{{sheet==='life'}}" class="l-footer row"><button class="primary" bindtap="saveLife">{{includeNote?'保存今天':existing?'保存修改':'保存补记'}}</button></view>
+ </view>
+ </view>
+ </block>
+</view>

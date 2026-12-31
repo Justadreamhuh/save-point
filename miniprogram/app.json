@@ -1,16 +1,14 @@
 {
   "pages": [
-    "pages/planet/index",
-    "pages/calendar/index",
-    "pages/studio/index"
+    "pages/home/index"
   ],
   "window": {
     "navigationStyle": "custom",
-    "navigationBarTitleText": "SAVE POINT",
-    "navigationBarTextStyle": "black",
-    "backgroundColor": "#F7F6F0",
-    "backgroundTextStyle": "dark"
+    "navigationBarTextStyle": "white",
+    "navigationBarTitleText": "晚风港",
+    "backgroundColor": "#222a4e"
   },
   "style": "v2",
+  "lazyCodeLoading": "requiredComponents",
   "sitemapLocation": "sitemap.json"
 }

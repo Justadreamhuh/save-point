@@ -7,9 +7,9 @@ const props=['lamp','radio']
 const skies=['sun','cloud','rain']
 const faces=['点亮窗台','做成一张唱片','夹一张明天的纸条','接通草坡小路']
 const eventCards=[
-  {id:'advance',title:'再走一步',detail:'在码头立块路牌',icon:'/assets/harbor/card-sign.png',reward:'码头多了一块路牌',complete:'路牌旁多铺了两块路石',doneLabel:'我做到了'},
-  {id:'rest',title:'歇一会儿',detail:'点亮一扇窗',icon:'/assets/harbor/card-lamp.png',reward:'窗灯亮了',complete:'窗边开了三朵花',doneLabel:'我歇过了'},
-  {id:'play',title:'做点喜欢的',detail:'留一张唱片',icon:'/assets/harbor/card-studio.png',reward:'工作室多了一张唱片',complete:'工作室旁多了两个音符',doneLabel:'我去玩了'}
+  {id:'advance',title:'再走一步',detail:'放一艘帆船',icon:'/assets/12.png',reward:'家门口多了一艘小帆船',complete:'路牌旁多铺了两块路石',doneLabel:'我做到了'},
+  {id:'rest',title:'歇一会儿',detail:'点亮一扇窗',icon:'/assets/8.png',reward:'门前亮起一盏灯',complete:'窗边开了三朵花',doneLabel:'我歇过了'},
+  {id:'play',title:'做点喜欢的',detail:'放一架钢琴',icon:'/assets/6.png',reward:'草地上多了一架小钢琴',complete:'工作室旁多了两个音符',doneLabel:'我去玩了'}
 ]
 const eventKinds=new Set(eventCards.map(c=>c.id))
 const empty=()=>({format:FORMAT,objects:[],entries:[],choices:[],eventDays:{},visits:V.normalize(null),weather:'sun',prop:'lamp',view:[.12,.14]})

@@ -1,0 +1,61 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline';script-src 'unsafe-inline';connect-src 'none'"><title>生活星球 · 本地导入</title>
+<style>*{box-sizing:border-box}body{min-height:100vh;display:grid;place-items:center;background:#efeee9;font:15px/1.75 system-ui;color:#232721;margin:0;padding:20px}main{max-width:556px;width:100%;background:#fffefa;overflow:hidden;}header{background:#212722;color:#fffefa;padding:28px 8%}h1{font:600 28px Georgia,serif;margin:12px 0 0}b{letter-spacing:3px;font:700 14px monospace}section{padding:12px 8% 28px}input,textarea,button{display:block;font:inherit;width:100%;padding:12px;background:#fffcf5;border:1px solid #d7d7d1}button{cursor:pointer;background:#21382e;color:#fff;border-color:#21382e;font-weight:bold}button:disabled{opacity:.5;cursor:default}summary{cursor:pointer;padding:12px 0}small{display:block;color:#76594b;margin-top:14px}#msg{white-space:pre-line;color:#336056;overflow-wrap:anywhere}</style>
+<main><header><b>SAVE POINT</b><h1>导入到 生活星球</h1></header><section>
+<p>选择从「导出到 Obsidian」拿到的文件。内容只在本页处理。</p><input id="file" type="file" accept=".txt,.json">
+<details><summary>或者粘贴导入包</summary><textarea id="paste" rows="3" placeholder="在小程序点「复制导入包」"></textarea></details>
+<p id="msg" aria-live="polite"></p>
+<button id="go" disabled>选择笔记库并导入</button><small>请用电脑的 Edge 或 Chrome 打开本页，选含「00 从这里开始.md」的文件夹。仅导入你自己导出的文件。遇到手改笔记会另存，不覆盖。</small></section></main>
+<script>
+const $=id=>document.getElementById(id)
+let docs=[]
+function read(text){
+ docs=[];$('go').disabled=true
+ try{
+  const p=JSON.parse(text.trim())
+  if(p.format!=='SAVE POINT Markdown 1'||!Array.isArray(p.docs)||!p.docs.length||p.docs.length>10000)throw Error()
+  for(const d of p.docs){
+   if(!d||typeof d.name!=='string'||!(/^(日记-\d{4}-\d\d-\d\d|想法-[a-z0-9-]{1,64})$/.test(d.name))||typeof d.md!=='string'||!d.md.startsWith('# ')||d.md.length>2000000)throw Error()
+  }
+  docs=p.docs
+  const n=docs.filter(d=>d.name.startsWith('日记-')).length
+  $('msg').textContent='可导入 '+n+' 篇日记、'+(docs.length-n)+' 条想法。'
+  $('go').disabled=false
+ }catch(_){$('msg').textContent='无法识别。请选 SAVE POINT 4.0 的导入包，或把 Markdown 直接粘贴到笔记里。'}
+}
+$('paste').oninput=e=>read(e.target.value)
+$('file').onchange=async e=>{if(e.target.files[0])read(await e.target.files[0].text())}
+async function existing(dir,name){
+ try{return await (await (await dir.getFileHandle(name)).getFile()).text()}catch(e){if(e.name==='NotFoundError')return null;throw e}
+}
+async function put(dir,d){
+ for(let i=1;i<1000;i++){
+  const name=d.name+(i===1?'':' · '+i)+'.md'
+  const old=await existing(dir,name)
+  if(old===d.md)return 0
+  if(old!==null)continue
+  const file=await dir.getFileHandle(name,{create:true})
+  if((await file.getFile()).size)continue
+  const out=await file.createWritable()
+  try{await out.write(d.md);await out.close()}catch(e){try{await out.abort()}catch(_){}throw e}
+  return i
+ }
+ throw Error('too many versions')
+}
+$('go').onclick=async()=>{
+ if(!window.showDirectoryPicker){$('msg').textContent='请用电脑的 Edge 或 Chrome 打开此 HTML 文件，或直接使用复制 Markdown。';return}
+ $('go').disabled=true
+ const queue=docs.slice()
+ let added=0,skipped=0,versions=0
+ try{
+  const root=await window.showDirectoryPicker({mode:'readwrite',id:'save-point'})
+  if(await existing(root,'00 从这里开始.md')===null){$('msg').textContent='请选择含「00 从这里开始.md」的笔记库根目录。';return}
+  for(const d of queue){
+   const dir=await root.getDirectoryHandle(d.name.startsWith('日记-')?'日记':'想法',{create:true})
+   const i=await put(dir,d)
+   if(i)added++;else skipped++
+   if(i>1)versions++
+  }
+  $('msg').textContent='导入完成。新增 '+added+' 篇，其中 '+versions+' 篇另存了版本。跳过 '+skipped+' 篇相同内容。'
+ }catch(e){$('msg').textContent='导入未完成。已写入 '+added+' 篇。可重新选择文件夹再试。'}finally{$('go').disabled=!docs.length}
+}
+</script></html>
