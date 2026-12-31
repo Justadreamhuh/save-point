@@ -136,13 +136,13 @@ function methods(){return {
  },
  exportPanel(e){
   const date=key(e)||today()
-  this.show('export',{title:'Notion 与 Obsidian',route:'link',withText:false,exportDate:date,scope:this.data.sheet==='library'?'ideas':'day',withBody:false,scopes:[{id:'day',name:date===today()?'今天':J.dateLabel(date)},{id:'week',name:'近 7 天'},{id:'all',name:'全部'},{id:'ideas',name:'只要想法'}]})
+  this.show('export',{title:'Notion 与 Obsidian',exportMode:'link',withText:false,exportDate:date,scope:this.data.sheet==='library'?'ideas':'day',withBody:false,scopes:[{id:'day',name:date===today()?'今天':J.dateLabel(date)},{id:'week',name:'近 7 天'},{id:'all',name:'全部'},{id:'ideas',name:'只要想法'}]})
   this.describeExport()
  },
  describeExport(){
   const {scope,exportDate,withBody}=this.data
   const end=scope==='day'?exportDate:today()
-  if(this.data.route==='link'){
+  if(this.data.exportMode==='link'){
    const p=this.packet=X.link(this.s,scope,end,this.data)
    this.setData({nDays:p.notion.length,nIdeas:p.ideas.length,fileCount:p.notion.length+p.ideas.length,previewAt:-1,peek:''})
   }else{
@@ -150,7 +150,7 @@ function methods(){return {
    this.setData({fileCount:this.packet.docs.length})
   }
  },
- routeExport(e){this.setData({route:key(e),withText:false,withBody:false});this.describeExport()},
+ routeExport(e){this.setData({exportMode:key(e),withText:false,withBody:false});this.describeExport()},
  textExport(){this.setData({withText:!this.data.withText});this.describeExport()},
  peekExport(e){
   const n=this.packet.notion,i=this.data.previewAt+Number(key(e))

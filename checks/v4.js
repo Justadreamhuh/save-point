@@ -54,7 +54,7 @@ await p.evaluate(()=>{
 })
 await p.locator('.compose input').fill('本来只想合上琴盖。后来弹了两小节。')
 await tap('保存');await p.waitForTimeout(720);await shot('生长')
-await tap('选卡');await shot('奇遇')
+await p.locator('.card-fan').click();await p.waitForTimeout(140);await shot('奇遇')
 await tap('雨夜琴房');await tap('去雨夜琴房')
 assert(await p.evaluate(()=>page.data.rain&&page.data.room==='studio'))
 await click('.way-back')

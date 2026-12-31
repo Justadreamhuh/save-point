@@ -1,12 +1,12 @@
 {
   "name": "save-point",
   "private": true,
-  "version": "4.0.0",
+  "version": "4.1.0",
   "description": "SAVE POINT · 生活星球",
   "scripts": {
     "test": "node checks/test.js && node checks/life-test.js && node SavePoint-Link/tests/check.cjs",
     "preview": "node checks/preview.js",
-    "test:ui": "npm run preview && node SavePoint-Link/tests/ui.cjs && node checks/v4.js && node checks/river-test.js"
+    "test:ui": "npm run preview && node SavePoint-Link/tests/ui.cjs && node checks/v4.js && node checks/river-test.js && node checks/play.js"
   },
   "engines": { "node": ">=20" }
 }

@@ -14,14 +14,14 @@ function methods(){
   enterRoom(key){
    if(!['studio','orchard','pier'].includes(key))return
    if(this.data.sheet)this.close()
-   this.stopPattern()
+   this.stopPlay();this.stopPattern()
    this.stopRain()
    this.setData({room:key,rain:false,roomTitle:{studio:'工作室',orchard:'果园',pier:'码头'}[key],litFruit:-1,game:false,
      sequenceHint:'摘苹果，记下好时刻',round:0,playingBack:false,focus:false})
    this.updateClock()
   },
   exitRoom(){
-   this.stopPattern();this.stopRain()
+   this.stopPlay();this.stopPattern();this.stopRain()
    this.setData({room:'',rain:false,game:false});this.mountPlanet()
   },
   goHome(){
@@ -104,7 +104,7 @@ function methods(){
   },
   fruitTap(e){
    const k=Number(id(e))
-   if(this.data.playingBack)return
+   if(this.data.playingBack||this.data.looking)return
    if(!this.data.game){
     const joy=this.s.days[day()]?.life?.joy||''
     this.show('moment',{title:'活着真好',promptLine:prompts[k],momentInput:joy,momentDate:day(),hadMoment:!!joy})
@@ -144,7 +144,7 @@ function methods(){
    this.setData({litFruit:-1,game:false,playingBack:false,sequenceHint:won===true?'一篮苹果，送给今天的你。':'摘苹果，记下好时刻'})
   },
   startGame(){
-   this.stopPattern()
+   this.stopPlay();this.stopPattern()
    this.setData({game:true,round:0})
    this.nextPattern()
   },

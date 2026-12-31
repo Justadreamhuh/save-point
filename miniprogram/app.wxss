@@ -1,4 +1,5 @@
 @import "./river.wxss";
+@import "./play.wxss";
 page{background:#223553;color:#283d50;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-size:15px}
 view,button,input,textarea,scroll-view{box-sizing:border-box}
 button{padding:0;margin:0;color:inherit;background:transparent;font-size:15px;font-weight:500;line-height:1.4;}
@@ -283,7 +284,7 @@ button{display:block}
 .navItem image,.compact .navItem image{width:22px;height:22px;margin:0}
 .hit.bunny{width:31%;height:23%;left:26%;top:57%;filter:drop-shadow(2px 6px 4px #18263255)}
 .hit.bunny:before,.room-bun:before{content:"";width:74%;height:10%;background:#21202a70;position:absolute;left:20%;bottom:4%;filter:blur(4px);border-radius:50%}
-.bunny image,.room-bun image{animation:sniff 5s infinite;transform-origin:50% 94%}
+.room-bun image{animation:sniff 5s infinite;transform-origin:50% 94%}
 @keyframes sniff{0%,48%,61%,100%{transform:scale(1)}53%,58%{transform:scale(1.02,.97)}56%{transform:scale(.99,1.02)}}
 .quiet .bunny image,.quiet .room-bun image,.quiet .lamp-halo,.quiet .cast-ring{animation:none}
 .whisper{left:56%;top:61%}

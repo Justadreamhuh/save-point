@@ -1,10 +1,15 @@
-# SAVE POINT 4.0 · 生活星球
+# SAVE POINT 4.1 · 生活星球
 
 微信开发者工具导入仓库根目录，按需将 touristappid 换为自己的 AppID。首页为 miniprogram/pages/home/index。微信端不依赖 npm。真实 AppID、存档和账号配置不随仓库发布。
 
 ## 从今天开始
 
-在家园写一句日记，或在「今日存档」只记一件小事。日历支持补记。「回顾」可以重读好时刻、把日记整理为想法、补充新看法。原来的选卡、收藏、工作室和果园也在。
+在家园写一句日记，或在「今日存档」只记一件小事。日历支持补记。「回顾」可以重读好时刻、把日记整理为想法、补充新看法。 
+## 和顺风兔玩一会儿
+
+- 家园里轻点兔兔，它会回弹、抖耳朵、眯眼、踩奶。点旁边的信封读今日来信。有卡或待办计划时才会出现卡片图标。
+- 小镇 → 果园。点水壶给树浇水，树下会开花。点「捉虫」，再点树上的三只小虫，送它们回草地。随时可以停下，不计时、不打卡。
+- 小镇 → 工作室。点兔兔玩数独。4×4 和 9×9 各自保存进度，支持撤销、擦除和提示。棋盘保存在本机，不写进日记、备份或归档。
 
 ## 归档
 
@@ -17,4 +22,4 @@
 
 Node.js 20+ 运行 npm test 检查存档、导出、隐私和模拟归档。npm run preview 生成本机预览。npm run test:ui 还需要 Playwright 和 Chrome。预览使用 checks/wxml.cjs，修改模板后从 miniprogram 目录用微信的 wcc 重新编译 ./pages/home/index.wxml 到 ../checks/wxml.cjs。
 
-4.0 使用 sp.island.v4，并尝试读取 sp.island.v3。历史公开版 2.5 的存储格式不同，请保留旧版和原始备份，勿直接用旧备份覆盖新版。旧说明及测试可在 [2.5.0 的提交](https://github.com/Justadreamhuh/save-point/tree/dcf64f7a7fa1aa9835bc537f7fa9438d66de2cd0) 查阅。docs 中保留旧版设计记录。
+4.1 沿用 sp.island.v4，并尝试读取 sp.island.v3。历史公开版 2.5 的存储格式不同，请保留旧版和原始备份，勿直接用旧备份覆盖新版。旧说明及测试可在 [2.5.0 的提交](https://github.com/Justadreamhuh/save-point/tree/dcf64f7a7fa1aa9835bc537f7fa9438d66de2cd0) 查阅。docs 中保留旧版设计记录。

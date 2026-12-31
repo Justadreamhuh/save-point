@@ -1,3 +1,5 @@
+const Play=require('../../lib/play')
+const Sudoku=require('../../lib/sudoku')
 const A=require('../../lib/atlas')
 const Palace=require('../../lib/palace')
 const Places=require('../../lib/places')
@@ -16,8 +18,8 @@ const scenes=['晚风港','小镇','星球']
 const titles={gift:'今日签到',visit:'今日来信',cards:'选一张卡',step:'选卡',bag:'收藏柜',item:'藏品',calendar:'回忆日历',studio:'计划与日记',logs:'时间线',edit:'修改记录',fish:'钓个灵感',caught:'今天的灵感',rest:'果园',settings:'偏好设置',map:'星球手记',arrange:'布置晚风港'}
 const blank={text:'',target:'',prompt:''}
 Page({
- ...Palace.methods(),...Places.methods(),...Planet.methods(),
- data:{...Palace.initial,...Places.initial,turned:false,
+ ...Play.methods(),...Sudoku.methods(),...Palace.methods(),...Places.methods(),...Planet.methods(),
+ data:{...Play.initial,...Palace.initial,...Places.initial,turned:false,
    scenes,scene:0,top:48,safe:20,height:812,day:'',sheet:'',title:'',dateLabel:'',
    levels:[1,2,3,4,5],...blank,week:['一','二','三','四','五','六','日'],tracks:Music.tracks,
    reducing:false,items:[],count:0,aim:0,line:42,fish:[],busy:false,tip:'',
@@ -50,8 +52,11 @@ Page({
    const dockHeight=compact?156:182
    const roomHeight=height-dockHeight-safe+18
    const roomWidth=Math.max(width,Math.min(width*1.22,roomHeight*.75))
-   this.setData({dockHeight,roomHeight,roomWidth})
-   this.setData({width,height,top,safe,compact,deck,stage,artWidth:Math.max(width,Math.min(width*1.1,(stage+22)*.75)),artHeight:Math.min(Math.max(width*1.29,stage+22),width*1.5),sky:Math.max(0,stage+22-width*1.5)})
+   const board9=Math.min(410,Math.floor(width*.91),Math.max(270,height-top-safe-336))
+   const board4=Math.min(284,board9,Math.max(220,height-top-safe-300))
+   const artWidth=Math.max(width,Math.min(width*1.1,(stage+22)*.75)),artHeight=Math.min(Math.max(width*1.29,stage+22),width*1.5)
+   const petSide=Math.round(Math.min(artWidth*.31,artHeight*.23))
+   this.setData({width,height,top,safe,compact,deck,stage,dockHeight,roomHeight,roomWidth,board9,board4,petSide,artWidth,artHeight,sky:Math.max(0,stage+22-width*1.5)})
  },
  onResize(){this.resize();this.mountPlanet();if(this.data.sheet==='review')this.review({currentTarget:{dataset:{id:this.data.tab}}})},
  onShow(){
@@ -69,7 +74,7 @@ Page({
      if(!this.store(next)){this.s=next;this.refresh()}
    }
  },
- onHide(){clearTimeout(this.tick);this.stopRain();if(this.data.game)this.endGame();if(this.data.note)this.fold();this.hush();clearInterval(this.rollover);this.stopFish();this.music?.sleep()},
+ onHide(){this.stopPlay();clearTimeout(this.tick);this.stopRain();if(this.data.game)this.endGame();if(this.data.note)this.fold();this.hush();clearInterval(this.rollover);this.stopFish();this.music?.sleep()},
  onUnload(){clearTimeout(this.bloomOff);this.onHide()},
  store(s){
    try{this.s=I.write(wx,s)}
@@ -225,7 +230,7 @@ Page({
    else if(key==='studio'||key==='orchard'||key==='rest'||key==='pier')this.enterRoom(key==='rest'?'orchard':key)
    else if(key==='map')this.map()
    else if(key==='gift')this.sign()
-   else if(key==='visit')this.show('visit',{story:this.data.visit})
+   else if(key==='visit'){this.sync();if(this.data.visit)this.show('visit',{story:this.data.visit});else toast('信还在路上')}
    else if(key==='bag')this.show('bag')
    else this.show(key)
  },
@@ -266,15 +271,18 @@ Page({
  },
  openCards(date,just=false){
    const s=this.s,slot=s.world.eventDays[date],d=s.days[date]||{}
-   if(!slot)return
+   const entry=slot&&s.world.entries.find(e=>e.id===slot.proof)
+   if(!entry){this.refresh();toast('写下今天的第一篇日记，就能选卡');return false}
    const cards=I.cards(s,date)
-   const entry=s.world.entries.find(e=>e.id===slot.proof)
    this.show('cards',{storyCard:A.context(s,date),eventDate:date,cards,slot,quote:entry.text,advanced:!!d.advanced,drop:just&&Number.isInteger(d.drop)?I.item(d.drop):null})
  },
- resume(){this.routeFor(this.data.route?today():this.data.pending)},
+ resume(){
+   this.sync()
+   this.routeFor(this.s.world.eventDays[today()]?today():this.data.pending)
+ },
  dateRoute(e){this.routeFor(id(e))},
  routeFor(date){
-   this.openCards(date)
+   if(this.openCards(date)===false)return
    if(this.data.slot?.pick)this.chooseCard(this.data.slot.pick)
  },
  pick(e){this.chooseCard(id(e))},

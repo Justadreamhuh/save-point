@@ -9,12 +9,33 @@
        <block wx:for="{{decor}}" wx:key="icon"><image wx:if="{{item.earned}}" aria-label="{{item.name}}" class="deco deco-{{item.icon}}" mode="aspectFit" src="/assets/{{item.icon==='piano'?'6':item.icon}}.png" data-id="map" bindtap="nav"/></block>
        <view class="hit house" data-id="studio" aria-label="小屋，工作室" bindtap="nav"/>
        <view class="hit water" aria-label="去码头" data-id="pier" bindtap="nav"><view class="ring"/></view>
-       <view class="hit bunny" data-id="visit" aria-label="顺风兔的来信" bindtap="nav"><image class="fill" src="/assets/0.png" mode="aspectFit"/></view>
+       <view class="hit bunny" aria-role="button" aria-label="摸摸顺风兔" catchtap="petBunny">
+        <view class="bunny-size" style="width:{{petSide}}px;height:{{petSide}}px">
+         <view class="pet {{reaction}}">
+          <block wx:if="{{reaction==='ears' && !reducing}}">
+           <image class="fill bun-body" src="/assets/0.png"/>
+           <image class="fill bun-ear-left" src="/assets/0.png"/>
+           <image class="fill bun-ear-right" src="/assets/0.png"/>
+          </block>
+          <image wx:else class="fill" src="/assets/0.png"/>
+          <block wx:if="{{reaction==='blink'||reaction==='paws'||(reducing && reaction)}}">
+           <view class="pet-eye left-eye"/><view class="pet-eye right-eye"/>
+           <view class="pet-cheek left-cheek"/><view class="pet-cheek right-cheek"/>
+          </block>
+          <block wx:if="{{reaction==='paws'}}"><view class="pet-paw paw-left"/><view class="pet-paw paw-right"/></block>
+         </view>
+         <view class="pet-love love-{{reaction}}" wx:if="{{reaction}}"><view class="love-shape"/></view>
+        </view>
+       </view>
        <view class="whisper row" wx:if="{{target || prompt}}" bindtap="clearLink"><text class="ellipsis">{{target?'续写 · '+targetName:prompt}}</text> ×</view>
-       <view class="whisper row" wx:elif="{{route || pending}}" bindtap="resume">{{route?(last?(route.done?'已完成':route.nextStep?'看计划':'我的卡'):'选卡'):pendingLabel}}</view>
-       <view class="whisper row" wx:else data-id="visit" bindtap="nav"><view class="envelope"/>读信</view>
+       <view class="post-tray row">
+        <view class="post-button" aria-role="button" aria-label="今日来信" data-id="visit" catchtap="nav"><view class="post-letter"><view class="post-flap"/><view class="post-seal"/></view></view>
+        <view class="post-button card-fan" wx:if="{{route||pending}}" aria-role="button" aria-label="{{route?(last?(route.done?'已完成的卡':route.nextStep?'查看计划':'我的卡'):'选卡'):pendingLabel}}" catchtap="resume">
+         <view class="mini-card rear-card"/><view class="mini-card face-card"><view class="card-star"/></view>
+         <view class="card-fresh" wx:if="{{route && !last}}"/>
+        </view>
+       </view>
        <view class="pin p{{preview?pos:spot}}" wx:if="{{preview || pin}}"><image src="{{preview?preview.src:pin.src}}" mode="aspectFit"/></view>
-       <view class="mark" aria-label="我的卡" wx:if="{{last}}" bindtap="resume"><image src="{{last.icon}}" mode="aspectFit"/></view>
        <view wx:if="{{growth.stage}}" aria-label="果园" class="sprout g{{growth.stage}}" data-id="rest" bindtap="nav"><view class="leaf"/><view wx:if="{{growth.stage>=2}}" class="path"/><view wx:if="{{growth.stage===3}}" class="flowers">✿ ❀ ✿</view></view>
      </block>
      <block wx:elif="{{scene===1}}">
@@ -65,8 +86,20 @@
      <view class="cast-ring"/>
     </block>
     <block wx:elif="{{room==='orchard'}}">
+     <block wx:if="{{!looking}}">
      <view wx:for="{{fruits}}" wx:key="i" class="tree-fruit {{litFruit===item.i?'shining':''}}" data-id="{{item.i}}" style="left:{{item.x}}%;top:{{item.y}}%" bindtap="fruitTap" aria-label="苹果 {{item.i+1}}"><view class="apple-core"><view class="apple-leaf"/></view></view>
-     <view class="spot basket" wx:if="{{!game}}" data-id="1" bindtap="review" aria-label="查看好时刻"/>
+     </block>
+     <block wx:if="{{!game}}">
+      <view wx:for="{{blooms}}" wx:key="i" wx:if="{{item.i<flowers}}" class="little-bloom flower-{{item.i}}" style="left:{{item.x}}%;top:{{item.y}}%"><view class="little-petal"/></view>
+      <view wx:if="{{!looking}}" class="watering {{wet?'pouring':''}} beat-{{waterBeat}}" catchtap="waterTree" aria-role="button" aria-label="给树浇水">
+       <view class="tin"><view class="tin-handle"/><view class="tin-spout"/><view class="tin-body"><view class="tin-shine"/></view></view>
+       <view class="spray" wx:if="{{wet}}"><view class="bead bead-{{item}}" wx:for="{{sprays}}" wx:key="*this" style="animation-delay:{{item*78}}ms"/></view>
+      </view>
+      <view wx:for="{{worms}}" wx:if="{{!item.caught || item.i===leaving}}" wx:key="i" data-id="{{item.i}}" class="leaf-guest guest-{{item.i}} {{item.caught?'released':''}}" style="left:{{item.x}}%;top:{{item.y}}%" catchtap="releaseWorm" aria-role="button" aria-label="{{item.caught?'已放回草地':'捉小虫 '+(item.i+1)}}">
+       <view class="guest-body"><view class="guest-seg tail-seg"/><view class="guest-seg middle-seg"/><view class="guest-seg head-seg"><view class="guest-eye"/></view></view>
+      </view>
+     </block>
+     <view class="spot basket" wx:if="{{!game && !looking}}" data-id="1" bindtap="review" aria-label="查看好时刻"/>
      <view class="basket-fruits"><view wx:for="{{fruits}}" wx:key="i" wx:if="{{item.i<round}}" class="picked-apple"/></view>
     </block>
     <block wx:else>
@@ -76,7 +109,7 @@
      <view class="spot turntable" bindtap="openSongs" aria-label="换音乐"/>
      <view class="spot journal-book" bindtap="openPlans" aria-label="计划和日记"/>
      <view class="spot skylight" bindtap="toggleRain" aria-label="开关窗外雨声"/>
-     <view class="room-bun" aria-label="顺风兔的来信" bindtap="nav" data-id="visit"><image class="fill" src="/assets/0.png" mode="aspectFit"/></view>
+     <view class="room-bun" aria-role="button" aria-label="和顺风兔玩数独" catchtap="openSudoku"><view class="puzzle-flag"><view class="puzzle-mini"/></view><image class="fill" src="/assets/0.png" mode="aspectFit"/></view>
     </block>
    </view>
    <view class="way-back" style="top:{{top}}px" bindtap="exitRoom">‹　{{scenes[scene]}}</view>
@@ -90,8 +123,9 @@
       </view>
     </block>
     <block wx:elif="{{room==='orchard'}}">
-     <view class="dock-title">{{sequenceHint}}</view>
-     <view class="row dock-actions" wx:if="{{!game}}">
+     <view class="dock-title">{{looking?'点点树叶上的小虫，还剩 '+leftWorms+' 只':orchardLine||sequenceHint}}</view>
+     <view class="row dock-actions" wx:if="{{looking}}"><button class="soft" bindtap="findWorms">结束找虫</button></view>
+     <view class="row dock-actions" wx:elif="{{!game}}">
       <button class="primary" bindtap="startGame">记忆苹果</button>
       <button class="soft" bindtap="rest">树下呼吸</button>
      </view>
@@ -99,7 +133,12 @@
       <button class="primary" bindtap="repeatPattern">再看一遍</button>
       <button class="soft" bindtap="endGame">结束游戏</button>
      </view>
-     <view class="dock-link" wx:if="{{!game}}" data-id="1" bindtap="review">翻看好时刻</view>
+     <view wx:if="{{looking}}" class="sub center">慢慢找，不限时</view>
+     <view class="row orchard-links" wx:elif="{{!game}}">
+      <view class="dock-link" bindtap="waterTree">浇水</view>
+      <view class="dock-link" bindtap="findWorms">捉虫</view>
+      <view class="dock-link" data-id="1" bindtap="review">翻看好时刻</view>
+     </view>
      <view class="sub center" wx:else>共 4 轮 · 不限时</view>
     </block>
     <block wx:else>
@@ -118,6 +157,7 @@
      </view>
      <view class="row studio-audio">
        <view bindtap="openSongs" class="flex ellipsis">{{music.enabled?music.current.title:'选音乐'}}</view>
+       <view class="studio-puzzle" bindtap="openSudoku">数独</view>
        <view bindtap="toggleRain" class="{{rain?'wet':''}}">{{rain?'关闭雨声':'听雨'}}</view>
      </view>
     </block>
@@ -153,6 +193,31 @@
      <view class="row reply"><button class="plain" bindtap="letterDay">查看当天</button><button class="primary" bindtap="writeLetter">接着写</button></view>
     </view>
    </view>
+ </view>
+ <view wx:elif="{{sheet==='sudoku'}}" class="overlay sudoku-shade" bindtap="close">
+  <view class="sheet sudoku-sheet size-{{gridSize}}" catchtap="noop" style="padding-bottom:{{safe}}px">
+   <view class="bar row"><view class="flex">兔兔数独</view><view class="x" aria-label="收起数独" bindtap="close">×</view></view>
+   <scroll-view class="scroll" scroll-y="{{true}}" style="max-height:{{height-top-safe-(height<610?79:94)}}px">
+    <view class="sudoku-content">
+     <view class="row sudoku-head">
+      <view class="row levels"><view data-id="4" class="puzzle-level {{gridSize===4?'chosen':''}}" bindtap="gridSizeTap">4 × 4</view><view data-id="9" class="puzzle-level {{gridSize===9?'chosen':''}}" bindtap="gridSizeTap">9 × 9</view></view>
+      <view class="puzzle-new" bindtap="gridNew">{{won?'再玩一盘':'换一题'}}</view>
+     </view>
+     <view class="grid-hint row {{won?'success':''}}"><image src="/assets/0.png" mode="aspectFit"/><view class="flex">{{gridHint}}</view></view>
+     <view class="puzzle-board" style="width:{{gridSize===4?board4:board9}}px;height:{{gridSize===4?board4:board9}}px">
+      <view wx:for="{{tiles}}" wx:key="i" data-id="{{item.i}}" class="tile-num {{item.style}}" aria-label="{{item.label}}" aria-role="button" bindtap="gridPick">{{item.v}}</view>
+     </view>
+     <view class="row number-keys" wx:if="{{!won}}">
+      <view class="num-key {{item.full?'filled':''}}" wx:for="{{digits}}" wx:key="v" data-id="{{item.v}}" bindtap="gridValue">{{item.v}}</view>
+     </view>
+     <view class="row puzzle-tools" wx:if="{{!won}}">
+      <view class="puzzle-tool {{canUndo?'':'disabled'}}" bindtap="gridUndo">撤销</view><view class="puzzle-tool" data-id="0" bindtap="gridValue">擦除</view><view class="puzzle-tool" bindtap="gridHelp">帮填一格</view>
+     </view>
+     <button wx:else class="primary" bindtap="gridNew">再来一盘</button>
+     <view class="puzzle-save">{{gridLocal?'本次进度仅在打开期间保留':won?'已完成':'还剩 '+empty+' 格 · 进度已存到本机'}}</view>
+    </view>
+   </scroll-view>
+  </view>
  </view>
  <view wx:elif="{{sheet}}" class="overlay {{sheet==='arrange'?'clear':''}}" style="padding-top:{{top+44}}px" bindtap="dismiss">
  <view class="sheet" catchtap="noop" style="padding-bottom:{{safe}}px;">
@@ -227,13 +292,13 @@
    
 
    <view class="labels">
-    <view class="word {{route==='link'?'lit-up':''}}" bindtap="routeExport" data-id="link">分开归档</view>
-    <view class="word {{route==='md'?'lit-up':''}}" bindtap="routeExport" data-id="md">原版 Markdown</view>
+    <view class="word {{exportMode==='link'?'lit-up':''}}" bindtap="routeExport" data-id="link">分开归档</view>
+    <view class="word {{exportMode==='md'?'lit-up':''}}" bindtap="routeExport" data-id="md">原版 Markdown</view>
    </view>
    <view class="labels"><view class="word {{scope===item.id?'lit-up':''}}" wx:for="{{scopes}}" wx:key="id" bindtap="rangeExport" data-id="{{item.id}}">{{item.name}}</view></view>
    <view class="row option" wx:if="{{scope!=='ideas'}}" bindtap="bodyExport"><view class="flex">附上睡眠、精力和心情等</view><view class="switch {{withBody?'enabled':''}}"><view class="thumb"/></view></view>
 
-   <block wx:if="{{route==='link'}}">
+   <block wx:if="{{exportMode==='link'}}">
     <view class="row option" wx:if="{{scope!=='ideas'}}" bindtap="textExport"><view class="flex">附上日记原文到 Notion</view><view class="switch {{withText?'enabled':''}}"><view class="thumb"/></view></view>
     <view class="row" wx:if="{{scope!=='ideas'}}" style="min-height:44px">
      <view class="flex bold">Notion · {{nDays}} 天</view>
